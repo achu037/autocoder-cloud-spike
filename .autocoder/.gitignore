@@ -1,0 +1,5 @@
+state/
+workspaces/
+logs/
+run.log
+run.pid

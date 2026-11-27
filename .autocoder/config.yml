@@ -1,0 +1,489 @@
+# autocoder-harness configuration
+#
+# Lives at .autocoder/config.yml in the project repo, versioned in git so every
+# retune is auditable. The supervisor watches this file and applies changes to
+# future scheduling without a restart; an invalid edit never crashes a run — the
+# loop keeps operating on the last known good config and posts an error where an
+# operator will see it.
+#
+# Schema per PROPOSAL.md section 6.1, plus the `commands:` section, which the
+# harness adds because hooks and work sessions need to know how to test, lint and
+# smoke-check *this* project. Inventing those commands is exactly the
+# improvisation the fail-closed principle forbids, so they are declared here.
+
+# Model tiers (section 6.2). Tier names are the contract; the values are config.
+# They are ALIASES, which the installed claude CLI resolves to its newest model
+# in that family — so keeping the CLI current (toolchain:, below) is what keeps
+# the tiers at the frontier. The supervisor records the concrete model that
+# served every session, so the audit trail says what an alias meant (D-003).
+# A full ID such as claude-opus-5-5 pins a tier instead; the supervisor warns,
+# because a pin can outrun or fall behind the CLI.
+models:
+  planning: fable             # frontier tier — the planner subagent runs on it;
+                              # an alias only. /plan never switches a session's
+                              # model (D-027)
+  planning_fallback: opus     # the planner's tier while `planning` is limited —
+                              # a one-turn probe before each dispatch finds out.
+                              # "" means never downgrade, and no probe (D-066)
+  coding: opus                # strongest cost-effective coder — the volume tier;
+                              # an interactive /work's worker subagent runs on
+                              # it too, the session's model untouched (D-065)
+  coding_light: sonnet        # codes features planning stamped light; every
+                              # retry and CI fix runs on `coding`, every review
+                              # on Opus. "" turns tiering off (D-023 to D-025)
+  fallback: ""                # e.g. sonnet: used when `coding` is overloaded.
+                              # Empty means none — a silent downgrade is a choice
+  # Read only while always_on.enabled is true (#366). Each role's `--effort`,
+  # passed to a local session when the CLI advertises the flag (probed once at
+  # startup) — never to a cloud task, whose prompt and environment are fixed,
+  # nor to a subagent: the Task tool takes no effort. "" passes nothing.
+  effort: {author: "", fixer: "", reviewer: ""}
+  light_read: ""              # e.g. haiku: the historian's model — archaeology,
+                              # not judgement. "" means the worker's tier (D-065);
+                              # the plan-reviewer stays pinned to Opus (D-025)
+
+# The claude CLI is checked once, when the supervisor starts — never mid-run.
+# It updates first, then refuses to run below the floor, so the floor is judged
+# against the binary the sessions will use. Updating replaces a binary outside
+# this repository; set auto_update: false to make that a deliberate act.
+toolchain:
+  auto_update: true
+  min_version: "2.1.288"      # lowest version on which the aliases were verified
+
+polling:
+  interval_ms: 30000          # how often the supervisor reconciles and dispatches
+
+concurrency:
+  max_sessions: 2             # work sessions in flight at once
+  max_per_contract: 1         # sessions touching the same contract at once
+  uncounted_contracts: []     # contracts the cap and the fan-out rank skip — the
+                              # ones every feature declares, e.g. ["C-13"] (D-112)
+
+# A session's output stream is silent while a tool call runs, so a long test
+# run looks exactly like a hang. Silence is judged against tool_stall_ms while a
+# tool call is open and stall_ms otherwise (D-004). tool_stall_ms must exceed the
+# CLI's own cap on one Bash command (600000 unless BASH_MAX_TIMEOUT_MS raises it).
+timeouts:
+  stall_ms: 300000            # silence between tool calls -> presumed hung
+  tool_stall_ms: 660000       # silence inside a tool call; 0 = no limit there
+  session_ms: 3600000         # hard ceiling on one work session
+  limit_pause_ms: 21600000    # longest wait for a usage limit to reset; 0 = halt instead
+  spike_ms: 1800000           # a `spike`'s box, all its sessions together (D-056, D-061)
+
+retry:
+  max_attempts: 2             # attempts per feature before escalate-and-skip
+  max_backoff_ms: 300000      # cap on min(10s * 2^(attempt-1), cap)
+  continue: false             # resume an attempt stopped mid-work (ceiling, stall,
+                              # usage limit) instead of starting cold (D-013)
+  max_continuations: 1        # per feature per run
+  continue_max_context: 300000  # tokens; a bigger conversation restarts fresh
+
+# A harness PR whose CI checks fail gets a fix session that pushes to the same
+# branch (D-011). A PR with no checks is never touched.
+ci:
+  fix_red: true               # false = leave red PRs to you
+  max_fixes: 2                # fix sessions per PR before it goes to a human
+  rerun_once: true            # rerun a red head's failed jobs once (gh run rerun --failed)
+                              # before any fix session; green = flaky, no fix (D-035)
+  quarantine_flakes: 2        # flaky verdicts in a check's recent samples that quarantine
+                              # it: no more fix sessions for it, the PR stays red, a
+                              # backlog issue names it for you
+  flake_window: 50            # how many recent (commit, check) samples count
+  revert_red: auto            # the default branch red after a harness merge, and still red
+                              # on a rerun: auto = revert it in a PR, merge that once green
+                              # and reopen the issue; propose = open the revert for you;
+                              # off = leave it (D-052). A red PR is still fixed forward
+
+# Independent review (D-031). Once a harness PR's CI is green, the supervisor
+# spawns a read-only reviewer session at that exact head and records its verdict
+# as the commit status `autocoder/review` on that commit — a push after review
+# leaves the new head unreviewed by construction. A blocking verdict gets a
+# review-fix session; a verdict the supervisor cannot read goes to a human.
+#
+# D-041: a PR whose issue declares a contract, or that changes more than
+# size_warn lines, is reviewed for design as well — a closed-vocabulary
+# reviewer that names only the fourteen red flags. Its findings are advisory:
+# a PR comment section and one `design-debt` issue per PR, until you set
+# design_blocking, after which they block like any finding.
+review:
+  independent: true           # false = trust the session's own verdict line, as before 1.21
+  max_fixes: 1                # review-fix sessions per PR before it goes to a human
+  max_attempts: 2             # unreadable verdicts per head before it goes to a human
+  design_blocking: false      # true = design red flags are blocking findings
+  size_warn: 400              # lines changed above which a PR is reviewed for design
+  max_effective_fp: 0.10      # disputed-or-false share of a finding category that pages (D-046)
+
+# The design lint (D-041): the mechanical half of the design review, over the
+# Python a head adds — each check a switch. The supervisor runs it before the
+# design review and hands its findings to the reviewer; /work prints its count
+# in the PR body. commands.design_lint, when set, is the duplicate_blocks check.
+design:
+  pass_through: true              # a function that only forwards its arguments
+  missing_interface_comment: true # a new public def or class with no docstring
+  comment_repeats_name: true      # a docstring that says only the name
+  vague_public_name: true         # data, info, manager, handler, …
+  impl_in_interface_doc: true     # a public docstring naming private internals
+  long_interface_comment: false   # a docstring three times its body's length
+  duplicate_blocks: true          # runs commands.design_lint when it is set
+
+# The supervisor merges a harness PR itself only with `auto` on, the PR green,
+# conflict-free, unlocked, and reviewed clean (D-012). `policy` says by what
+# rule (D-031): `auto` merges by reversibility — a PR touching a hold_path waits
+# for you; one carrying agent decision briefs merges and tells you (overturn by
+# reverting); anything else merges. `labelled` is the pre-1.21 rule: only an
+# issue you labelled auto-merge-ok, never one with briefs. `none` never merges.
+# /run asks which policy to use for a run while this key is unset.
+merge:
+  auto: true
+  policy: auto                # auto | labelled | none
+  require_checks: true        # false lets a PR with no CI checks merge
+  require_protection: false   # true: without branch protection on the default
+                              # branch, `auto` runs as `labelled` (a WARN says so)
+  method: merge               # merge | squash | rebase
+  max_wait_minutes: 60        # how long a run stays up for its own PR while only
+                              # CI or GitHub's merge state is settling; 0 = no bound
+  hold_paths:                 # one-way doors: a PR touching one waits for you
+    - docs/SPEC.md
+    - docs/PLAN.md
+    - docs/contracts.md
+    - docs/SYNOPSIS.md
+    - docs/SCOPE.md
+    - docs/fitness.md
+    - docs/decisions/D-*.md
+    - docs/decisions/OVERTURNS.md
+    - docs/decisions/INDEX.md
+    - .github/**
+    - .autocoder/**
+    - "**/migrations/**"
+    - "**/*.sql"
+
+# Autonomy (D-046): per category of agent decision (a brief's Category:), from
+# the decisions and overturns ledgers. A category with min_decisions decisions
+# and none overturned is listed as a candidate for auto-merge-ok — the label
+# stays yours to apply. One overturned at demote_threshold or more drops its
+# tier-B PRs to C, held for you, until planning restores it with a record.
+autonomy:
+  min_decisions: 5            # decisions before a category is a candidate
+  demote_threshold: 0.2       # overturned share at which a category is demoted
+  window: 50                  # the most recent decisions per category that count
+  delegate: true              # apply the human's standing answer to an escalation —
+                              # its recommendation, on the record — instead of paging;
+                              # a gate fault is still paged; false = page and wait (D-092)
+  resolve_conflicts: true     # merge the default branch into the next-in-line conflicting
+                              # PR mechanically — merge3, the both-directions check, the
+                              # suite — and push it, one at a time; false = leave it (D-092)
+
+# Metrics (D-047): the GSM set in supervisor.json and one line per run in
+# .autocoder/state/metrics.jsonl; /status shows them and /plan's brief carries
+# the last `history` runs to the planner.
+metrics:
+  cycle_time_max_h: 0         # page a feature slower than this from issue to merge; 0 = off
+  history: 5                  # runs of metrics the planner is briefed with
+
+# Review cadence (D-049): past either threshold since planning's last review,
+# review-due pages once — `/autocoder-harness:plan review` asks whether each
+# fitness function, contract and decision still earns its place.
+cadence:
+  review_every_merges: 25     # harness PRs merged, by anyone (at most 50)
+  review_every_days: 90
+
+# Rigour (D-056): `full` is every rule this file describes. `sacrificial` is a
+# project meant to be replaced: tests-with, not tests-first (no work-order
+# check, no tests-only rule for CI fixes), light tier by default, and PLAN must
+# say `Replace when: <trigger>`. The reviewer still audits every seam.
+project:
+  rigor: full                 # full | sacrificial
+
+# Dispatch order (D-056): fan-out = uncertainty first, the most-coupled
+# feature leads; lowest-coupling-first = the reverse; phase = by phase:N label.
+scheduling:
+  order: fan-out              # fan-out | lowest-coupling-first | phase
+
+# Frameworks (D-059): the dependencies this project is built around, named by
+# planning — each upgraded on purpose, and watched by a `schedule` fitness
+# function that files a backlog issue when one falls behind. Libraries stay out.
+dependencies:
+  frameworks: []
+
+# Freshness (D-054): a control document whose `Last amended` line is older than
+# this is listed by doctor and by planning's review — confirmed or amended.
+docs:
+  freshness_days: 90
+
+workspace:
+  root: .autocoder/workspaces # one git worktree per issue, reused across attempts
+  stale_branch_days: 14       # a feature/* branch older than this with no open PR is
+                              # named in the run's digest; 0 = off (D-053)
+
+budget:
+  max_sessions_per_run: 10    # halt condition; --max-sessions overrides per run
+  max_dollars_per_run: 0      # halt once priced sessions reach this; 0 = no ceiling (D-033)
+  max_dollars_per_feature: 0  # a feature's attempts, fixes and reviews together;
+                              # reached -> needs-human. 0 = no ceiling. A session
+                              # that reports no cost is invisible to both: set pricing:
+  design_share: 0             # of max_sessions_per_run, the share reserved for
+                              # planning-stamped `design-debt` features (D-043);
+                              # 0.15 is the intended value once debt goes unworked
+  # The usage throttle (D-107, #364). Read only while always_on.enabled is true.
+  usage_share: 0              # dispatch only while each window's reading + the
+                              # estimate since it + the next session's stays within
+                              # this share of the window; 0 = off
+  near_limit_share: 0.9       # at this fraction of usage_share on either window,
+                              # only light work, fixes and reviews dispatch
+  usage_seed: {work:light: 0.02, work:full: 0.05, fix: 0.02, review: 0.02}
+                              # a session's estimate per calibration key until it
+                              # has three samples (a share of a window)
+  usage_reading_max_age_ms: 7200000  # no reading newer than this: one local
+                              # session at a time until one arrives
+  quiet_hours: ""             # "HH:MM-HH:MM": no session of any kind starts in this
+                              # daily window; running ones finish, merges go on, nothing
+                              # is killed. "" = off. A window crossing midnight is one
+                              # window; unparseable = one WARN at preflight, then off (D-107)
+  quiet_tz: America/New_York  # the IANA zone of quiet_hours (stdlib zoneinfo; DST is its)
+                              # Both read only while always_on.enabled is true
+
+escalation:
+  blast_threshold: 0.30       # andon cord: stop the line when open escalations
+                              # soft-block more than this share of open features
+  webhook: ""                 # ntfy or similar: escalations, halts, pauses, summary; no-op if empty.
+                              # A URL is a credential: prefer the environment (D-050)
+  webhook_env: AUTOCODER_WEBHOOK_URL       # read first; overrides `webhook`
+  webhook_auth_env: AUTOCODER_WEBHOOK_AUTH # its value is sent as the Authorization header
+  webhook_format: text        # text (ntfy) | json ({"text": …}, Slack-style)
+
+# Sessions and the project's commands inherit an allow-list of the supervisor's
+# environment — the toolchain, the locale, gh's and the CLI's auth, proxies —
+# and nothing else (D-050). Add names the project's tools need here.
+security:
+  env_allow: []               # e.g. [DATABASE_URL, "STRIPE_TEST_*"]
+
+# Workspace lifecycle hooks. Each runs in the issue's worktree, sharing one
+# timeout. Failure semantics differ by hook and are not configurable:
+#   after_create  -> failure ABORTS workspace creation and the attempt
+#   before_run    -> failure ABORTS the attempt
+#   after_run     -> failure is logged and ignored
+#   before_remove -> failure is logged and ignored; removal proceeds
+hooks:
+  timeout_ms: 60000
+  after_create: ""            # one-time bootstrap, e.g. "bash init.sh"
+  before_run: ""              # per-attempt setup, e.g. "pip3 install -e '.[dev]'"
+  after_run: ""
+  before_remove: ""
+
+# Optional fallback. Each session reports its own cost and the supervisor uses
+# that. These rates apply only to a session that ended without reporting one;
+# with none set, such a session is counted as unpriced rather than guessed at.
+pricing: {}
+  # input_per_mtok: 3.00
+  # output_per_mtok: 15.00
+
+# The definition of done (D-033). The Stop gate runs these in order — format,
+# lint over the whole tree, typecheck, test_fast (else test), coverage, audit,
+# secrets — and the first red one blocks the session from ending; an empty slot
+# runs nothing. `test` is required for the test slot to arm — without it a work
+# session can end on red — and `doctor` reports a project without `test` or
+# `format` as not ready. `{file}` in `lint` is substituted with the edited path
+# after each edit; without the placeholder the path is appended.
+commands:
+  test: "python3 -m unittest discover -s tests -t ."   # stdlib only (PLAN §5, C-01)
+  lint: ""                    # e.g. "ruff check {file}"
+  lint_tree: ""               # the exact whole-tree lint the Stop gate, the presubmit
+                              # fallback and CI run, e.g. "ruff check ."; empty = `lint`
+                              # with a bare {file} as ".", an option before it dropped
+                              # with it — set it when `lint` passes {file} to an option (D-071)
+  smoke: ""                   # e.g. "python -c 'import myapp'" — a failure here
+                              # becomes the work session's task, not an abort
+  format: "python3 -m compileall -q tests tools spike"   # the stdlib has no formatter: a syntax
+                              # check keeps the slot armed (PLAN §5); exit 0 on a missing dir
+  typecheck: ""               # e.g. "mypy src"
+  test_fast: ""               # what the Stop gate runs instead of `test`, e.g.
+                              # "python3 -m pytest -q -x tests/unit"; empty = test
+  coverage: ""                # prints a percentage on its last line and fails when
+                              # the tests do, e.g. "coverage run -m pytest -q && coverage report | tail -1"
+  audit: ""                   # e.g. "pip-audit" or "npm audit --audit-level=high"
+  secrets: ""                 # e.g. "gitleaks detect --no-banner"
+  presubmit: "python3 -m compileall -q tests tools spike && python3 tools/check_stdlib_only.py && python3 tests/test_control_docs.py && python3 -m unittest discover -s tests -t . -v"
+                              # what /work runs before the PR and what the
+                              # scaffolded CI runs; empty = format, lint,
+                              # typecheck, test in that order; set without
+                              # `test` as an &&-segment, /work runs `test`
+                              # right after it (D-080)
+  test_verbose: "python3 -m unittest discover -s tests -t . -v"   # ids as tests.test_<m>.<M>Tests.test_<n> (3.11+)
+                              # the suite with test ids visible, e.g.
+                              # "python3 -m pytest -v"; the review runs it so
+                              # [test] verify steps can be matched (D-037)
+  design_lint: ""             # a duplication check for the design lint, e.g.
+                              # "jscpd --threshold 0 src"; nonzero = duplication (D-041)
+
+gates:
+  coverage_min: 0             # the `coverage` slot's floor, in percent; 0 = exit code only
+  lint_whole_tree: true       # the Stop gate, the presubmit fallback and CI lint the
+                              # whole tree (`commands.lint_tree`, else `lint` derived) — how
+                              # a shell-made edit gets linted; false, with no lint_tree, =
+                              # the per-edit hook only
+  baseline_red: report        # a test already red on the base: `report` — the Stop gate
+                              # blocks only on newly red tests and the session files
+                              # the rest as backlog; `fix` — a red base is the session's
+                              # task and any red blocks (D-034)
+  baseline_timeout_ms: 240000 # cap on the baseline run at session start; also capped
+                              # 30 s under timeouts.stall_ms
+  failed_pattern: ""          # a regex with one capture group naming a failing test,
+                              # when pytest/unittest/jest/go/cargo output is not yours
+  test_diff: true             # a change must carry its tests (D-037): a test deleted,
+                              # skipped or silenced blocks at Stop and fails the
+                              # review; a code change with no test file needs a
+                              # brief line `test-diff: no-tests — <why>`
+  work_order: true            # a feature's first code commit is its interface
+                              # sketch, or follows a commit of tests (D-042)
+  patch_smells: true          # a fixer's or retry's delta must not swallow an
+                              # exception, branch on a literal, or (for a CI
+                              # fix) change only tests (D-042)
+  test_globs:                 # what counts as a test file
+    - tests/**
+    - test/**
+    - "**/test_*.py"
+    - "**/*_test.*"
+    - "**/*.test.*"
+    - "**/*.spec.*"
+  unit_test_globs:            # where the network and the clock are refused
+    - tests/unit/**
+    - test/unit/**
+  test_lint_disable: []       # rules of hooks/lint_tests.py to skip: sleep,
+                              # network, logic, interactions
+  synopsis_max_lines: 80      # SessionStart injects at most this many lines of
+                              # docs/SYNOPSIS.md and says so loudly past it (D-038)
+  index_max_lines: 20         # decision-index rows a loop session starts with —
+                              # its contracts' first; loudly past it (D-048)
+  lessons_max_lines: 40       # lesson lines a loop session starts with; read only
+                              # while always_on.enabled and lessons.enabled (D-110)
+  config_globs:               # deploy and configuration files: a feature whose
+                              # contracts own one needs a [test] smoke step to be
+                              # stamped (D-055)
+    - "**/Dockerfile"
+    - "**/*.tf"
+    - .github/workflows/**
+    - "**/deploy/**"
+    - "**/k8s/**"
+    - "**/helm/**"
+    - docker-compose*.yml
+  dependencies: true          # a dependency is a decision (D-059): in loop mode a
+                              # manifest's changed dependencies need its lockfile,
+                              # and each package added a brief `Dependency:` line
+  manifest_globs:             # the manifests that check reads
+    - "**/pyproject.toml"
+    - "**/setup.cfg"
+    - "**/requirements*.txt"
+    - "**/requirements*.in"   # pip-compile's input; its `.txt` is then its lockfile (D-062)
+    - "**/package.json"
+    - "**/go.mod"
+    - "**/Cargo.toml"
+    - "**/Gemfile"
+
+# Data (D-036). A file under migrations_dir that is already on the default
+# branch may have run somewhere: it is immutable in every mode, by every tool —
+# add a new migration instead. Empty = no such directory. schema_check runs as
+# the Stop gate's `schema` slot, after the tests.
+data:
+  migrations_dir: ""          # e.g. "db/migrations" or "alembic/versions"
+  schema_check: ""            # e.g. "alembic check" — models vs migrations drift
+
+# Project birth copies templates/ci.yml to .github/workflows/autocoder.yml: a
+# workflow that reads this file on every pull request and runs the presubmit
+# set, so CI never drifts from the gate. false = scaffold no workflow.
+# control_docs_test: birth also copies templates/test_control_docs.py to
+# tests/test_control_docs.py — the project's own check that its control
+# documents agree with each other and with the issues — and the Stop gate
+# runs it as the implicit fitness function F-00 (D-040). false = neither.
+pipeline:
+  scaffold: true
+  control_docs_test: true
+
+# The always-on program's master switch (D-104 Rule 1). Every part of the
+# program — cloud sessions, the resident supervisor, usage-aware dispatch,
+# unattended planning, the independent test author, the lessons ledger — is
+# entered only while this is true AND its own key is on; off, the harness
+# behaves exactly as it did before the program. It changes in a real project
+# only by the activation release or a later /amend, never by a loop session
+# (D-111).
+always_on:
+  enabled: true               # the cloud spike (achu037/autocoder-harness#350): cloud_fire.py refuses otherwise
+
+# The lessons ledger (D-110, C-18). Read only while always_on.enabled is true.
+# enabled: true — a loop session may add at most one docs/lessons/L-*.md, in
+# templates/lesson.md's grammar, checked at the Stop gate; a lesson already on
+# the default branch is immutable to it.
+lessons:
+  enabled: false
+
+# The session backend (D-105, C-17; AD-351-4: a C-01 key in a C-14 file). local spawns `claude -p` in the issue's
+# worktree, as always. cloud fires a per-role Claude Code cloud task (below)
+# for work, continuation and fix sessions instead, journals the session URL
+# under an `autocoder:fired` marker and shows it in /status; reviews always
+# run locally. cloud is read only while always_on.enabled is true — otherwise
+# the run logs one WARN and runs local.
+sessions:
+  backend: local              # local | cloud
+
+# Cloud work sessions (D-104, C-17): what supervisor/cloud_fire.py fires a
+# Claude Code cloud task with. A trigger id per role (from the task's API
+# trigger); the token is never config — it is read at the moment of the fire
+# from the macOS keychain, service keychain_service, account <role>. Nothing
+# reads this section while always_on.enabled is false.
+cloud:
+  triggers: {author: "", fixer: "", probe: "", test_author: ""}
+  keychain_service: autocoder-harness-cloud
+  endpoint: https://api.anthropic.com/v1/claude_code/routines
+  beta_header: experimental-cc-routine-2026-04-01
+  claim_window_ms: 600000       # no autocoder:claim this long after a fire → failed start (D-105)
+  progress_deadline_ms: 2700000 # claimed, then no new session comment or branch commit
+                                # this long → abandoned as stalled; keep below timeouts.session_ms
+
+# The resident supervisor (D-106). Read only while always_on.enabled is true.
+# resident: true — "queue empty" no longer ends the run: it idles, polling
+# GitHub every idle_poll_min_ms, doubling to idle_poll_max_ms, and is back at
+# polling.interval_ms on the first tick with work. budget.max_sessions_per_run
+# then counts the dispatches of the trailing budget_window_h hours, and
+# metrics.jsonl gains a line per window. --stop still ends it (exit 0).
+# Every clone_lag_check_every_ms it reads how far the plugin clone is behind
+# origin/main: behind, no session starts, the running ones drain, and one page
+# says when to pull; once the clone is pulled and nothing runs, the supervisor
+# exits 75 and launchd relaunches it on the new code.
+# heartbeat_ping_every_ms > 0: while resident, the heartbeat's one-line summary
+# (.autocoder/state/heartbeat.json) is paged through escalation.webhook at that
+# period, never more often; 0 never pings. The file itself is always written.
+run:
+  resident: false
+  idle_poll_min_ms: 60000
+  idle_poll_max_ms: 900000
+  budget_window_h: 24
+  clone_lag_check_every_ms: 900000
+  heartbeat_ping_every_ms: 0
+
+# The unattended planning run (D-108). Read only while always_on.enabled is true.
+# unattended: true — launchd (never the supervisor's tick) starts
+# templates/launchd/plan-run.sh every unattended_every_h hours, installed by
+# `supervisor/launchd.py install-planning`; it runs `/autocoder-harness:plan
+# --unattended` only while the resident supervisor's heartbeat says idle, for
+# at most unattended_timeout_ms. token_ttl_ms is how long an approver's APPROVE
+# unlocks the planner's writes; max_rounds the REVISE rounds before the verdict
+# is ESCALATE; a draft stamping a feature that touches a contract whose fan-out
+# exceeds second_opinion_fanout is approved a second time, on Opus.
+planning:
+  unattended: false
+  unattended_every_h: 6
+  unattended_timeout_ms: 3600000
+  token_ttl_ms: 1800000
+  max_rounds: 3
+  second_opinion_fanout: 5
+
+# The tests-first stage (D-109). Read only while always_on.enabled is true.
+# independent_author: true — every feature's first dispatch is a test-author
+# session that commits its failing [test] tests to the feature branch; the work
+# session then finds them locked (tests_locked in its gate marker) and may only
+# make them pass. A body's `## tests-first: yes` gives one feature the stage with
+# this off; `## tests-first: no` withholds it with this on. author_attempts: how
+# many times a stage that left no tests-first marker is retried before the
+# feature is parked needs-human.
+tests:
+  independent_author: false
+  author_attempts: 1

@@ -1,0 +1,92 @@
+# autocoder-harness CI — scaffolded by /autocoder-harness:plan (D-033).
+#
+# Runs the project's declared definition of done from .autocoder/config.yml on
+# every pull request, so CI never drifts from what the Stop gate and the work
+# session's presubmit run: `commands.presubmit` when set, else `commands.format`,
+# `commands.lint_tree` — else `commands.lint` over the whole tree, unless
+# `gates.lint_whole_tree: false` —
+# `commands.typecheck` and `commands.test`, in that order. `hooks.after_create` and `hooks.before_run` are the setup —
+# put whatever installs the project's dependencies in `hooks.before_run`.
+# Nothing here needs editing when the commands change: edit the config.
+name: autocoder
+
+on:
+  pull_request:
+
+jobs:
+  definition-of-done:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read the definition of done
+        run: python3 -m pip install -q pyyaml
+      - name: Run the presubmit from .autocoder/config.yml
+        shell: bash
+        run: |
+          python3 - <<'EOF'
+          import re
+          import subprocess
+          import sys
+
+          import yaml
+
+          config = yaml.safe_load(open(".autocoder/config.yml")) or {}
+          commands = config.get("commands") or {}
+          hooks = config.get("hooks") or {}
+          gates = config.get("gates") or {}
+
+          def get(section, key):
+              value = section.get(key)
+              return value.strip() if isinstance(value, str) and value.strip() else ""
+
+          def whole_tree_lint(template):
+              # A copy of the plugin's hooks/_common.py whole_tree_lint (D-071),
+              # held equal to it by the harness's tests: CI has no plugin.
+              if "{file}" not in template:
+                  return " ".join(template.split() + ["."])
+              out = []
+              for part in re.split(r"(&&|\|\||;|\|)", template):
+                  if part in ("&&", "||", ";", "|"):
+                      out.append(part)
+                      continue
+                  tokens = []
+                  for token in part.split():
+                      if token == "{file}":
+                          if tokens and tokens[-1].startswith("-"):
+                              tokens.pop()
+                          else:
+                              tokens.append(".")
+                      elif "{file}" not in token:
+                          tokens.append(token)
+                  out.extend(tokens)
+              return " ".join(out)
+
+          def run(label, command):
+              print(f"\n$ [{label}] {command}", flush=True)
+              code = subprocess.call(command, shell=True)
+              if code != 0:
+                  print(f"\n[{label}] exited {code}", flush=True)
+                  sys.exit(code)
+
+          for hook in ("after_create", "before_run"):
+              if get(hooks, hook):
+                  run(hook, get(hooks, hook))
+
+          presubmit = get(commands, "presubmit")
+          if presubmit:
+              run("presubmit", presubmit)
+              print("\npresubmit: green (1 commands)")
+              sys.exit(0)
+
+          lint = get(commands, "lint_tree")
+          if not lint and get(commands, "lint") and gates.get("lint_whole_tree", True) is not False:
+              lint = whole_tree_lint(get(commands, "lint"))
+          slots = [("format", get(commands, "format")), ("lint", lint),
+                   ("typecheck", get(commands, "typecheck")), ("test", get(commands, "test"))]
+          ran = 0
+          for label, command in slots:
+              if command:
+                  run(label, command)
+                  ran += 1
+          print(f"\npresubmit: green ({ran} commands)")
+          EOF

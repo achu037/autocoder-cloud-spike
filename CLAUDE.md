@@ -1,0 +1,44 @@
+# CLAUDE.md — autocoder-cloud-spike
+
+A throwaway project for the autocoder-harness cloud spike
+(achu037/autocoder-harness#350). It exists so a Claude Code **cloud** work
+session can run the harness end to end on a repository that is not the
+harness; the code is two trivial capabilities and is beside the point. Deleted
+when the spike is done.
+
+## Build, test, run
+
+Standard library only — nothing to install, nothing to activate.
+
+```bash
+python3 -m unittest discover -s tests -t . -v      # the suite; ids as tests.test_<module>.<Module>Tests.test_<name>
+python3 -m compileall -q tests tools spike         # the "format" slot: a syntax check (the stdlib has no formatter)
+python3 tools/check_stdlib_only.py                 # F-06: no import outside the standard library
+python3 tests/test_control_docs.py                 # F-00: the control documents agree with each other
+python3 -m spike.greet <name>                      # CAP-1, once #2 lands
+python3 -m spike.wordcount <file>                  # CAP-2, once #3 lands
+```
+
+The presubmit is those first four, in that order, as `.autocoder/config.yml`
+`commands.presubmit`; CI (`.github/workflows/autocoder.yml`) runs the same.
+
+## Layout
+
+- `spike/<module>.py` — one module per capability: a pure function and a `main(argv) -> int` (PLAN §2.1, contract C-02)
+- `tests/test_<module>.py` — one `unittest.TestCase` class, `<Module>Tests`, per module; CLIs are tested by calling `main([...])`, never a subprocess
+- `tools/check_stdlib_only.py` — the F-06 checker
+- `.autocoder/config.yml` — the harness's switches; `always_on.enabled: true` is why this repository exists (contract C-01)
+
+## Control documents
+
+- `docs/SPEC.md` — frozen birth record · `docs/SCOPE.md` — current scope (CAP-1, CAP-2)
+- `docs/PLAN.md` — architecture, module boundaries, commands · `docs/contracts.md` — C-01, C-02
+- `docs/SYNOPSIS.md` — the invariants every session is given · `docs/fitness.md` — F-04, F-06
+- `docs/decisions/` — decision records, if any are ever filed here
+
+## Harness rules that apply here
+
+- Work on `feature/<N>-<slug>`; nothing reaches `main` except through a PR. Never edit `.autocoder/`, `.github/`, `.claude/` or `docs/` — those are planning's and the operator's.
+- Issue #1 is the probe's report target: nothing but the probe task comments on it; nobody edits its body.
+- Add no dependency and no manifest. If a feature seems to need one, it is out of scope — say so in the session comment and stop.
+- A verify step's `[test]` id must be one the suite prints: `tests.test_<module>.<Module>Tests.test_<name>`.
