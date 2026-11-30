@@ -1,5 +1,7 @@
 """CAP-1: greet someone by name, as a function and as `python3 -m spike.greet <name>`."""
 
+from __future__ import annotations
+
 import sys
 
 
