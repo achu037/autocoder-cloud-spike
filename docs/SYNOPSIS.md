@@ -17,7 +17,7 @@ the point; the harness's behaviour in the cloud VM is the point.
 
 ## Invariants — never violate
 
-- Standard library only: nothing under `spike/` or `tests/` imports a package outside `sys.stdlib_module_names`, `spike` and `tests`; no `requirements*.txt`, `pyproject.toml` or any other manifest is ever added (F-06, C-02).
+- Standard library only: nothing under `spike/` or `tests/` imports a package outside `sys.stdlib_module_names`, `spike` and `tests` — an import guarded by `except ImportError` is optional and allowed (D-001); no `requirements*.txt`, `pyproject.toml` or any other manifest is ever added (F-06, C-02).
 - One capability, one module, one test module: `spike/<module>.py` and `tests/test_<module>.py`; a `spike` module never imports a sibling `spike` module or `tests` (F-04, C-02).
 - `.autocoder/config.yml` keeps `always_on.enabled: true` from the birth commit until the repository is deleted; no session edits anything under `.autocoder/`, `.github/` or `.claude/` — those are planning's and the operator's (C-01).
 - No token, secret or credential in any file; `cloud.triggers` holds trigger ids only, and the bearer tokens live in the macOS keychain (C-01).
