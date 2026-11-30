@@ -1,0 +1,14 @@
+#!/bin/sh
+# C-01 — this project's Python: the first interpreter on PATH that is 3.11 or
+# later, PLAN §5's floor (D-004). `python3` is tried first, so the cloud VM
+# (3.11) and CI (3.12) keep their default; the review host, whose python3 is
+# 3.9, falls through to its python3.11. Fails loudly rather than run the suite
+# on an older Python — a run there is not evidence for any verify step.
+for name in python3 python3.11 python3.12 python3.13 python3.14; do
+  if command -v "$name" >/dev/null 2>&1 &&
+     "$name" -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 11) else 1)' 2>/dev/null; then
+    exec "$name" "$@"
+  fi
+done
+echo "tools/py: no Python 3.11 or later on PATH (PLAN §5 interpreter floor, D-004)" >&2
+exit 1

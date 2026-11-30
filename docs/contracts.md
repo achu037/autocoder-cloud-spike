@@ -15,7 +15,7 @@
 > commands that pin its Shape, run at Stop for every session that declares
 > or touches it).
 >
-> Last amended: 2026-11-30 by D-003
+> Last amended: 2026-11-30 by D-004
 
 ## Status vocabulary
 
@@ -39,8 +39,8 @@ expand → migrate → contract, one feature per consumer, unless its record say
 
 | ID | Surface | Owner section | Status | Open questions |
 |---|---|---|---|---|
-| C-01 | Harness configuration: `.autocoder/config.yml`, the CI workflow, the allow rules, the F-06 checker | PLAN §2.3 | settled | — |
-| C-02 | `spike` package layout and test convention: one module and one `TestCase` module per capability, stdlib only | PLAN §2.1 | settled | SPEC Q1 — the printed form of a unittest id depends on the cloud VM's Python version |
+| C-01 | Harness configuration: `.autocoder/config.yml`, the CI workflow, the allow rules, the F-06 checker, the `tools/py` interpreter chooser | PLAN §2.3 | settled | — |
+| C-02 | `spike` package layout and test convention: one module and one `TestCase` module per capability, stdlib only | PLAN §2.1 | settled | — (SPEC Q1 answered: the cloud VM runs Python 3.11.18, and every host runs the suite through `tools/py` — D-004) |
 
 ## Specifications
 
@@ -70,23 +70,28 @@ mirrors the registry table.
     concurrency: {max_sessions: 3, max_per_contract: 1, uncounted_contracts: ["C-02"]}
                                      (D-003; harness D-112 — every feature declares C-02, so it is not counted)
     budget.max_sessions_per_run: 24  (D-003)
-    commands.test:         python3 -m unittest discover -s tests -t .
-    commands.test_verbose: python3 -m unittest discover -s tests -t . -v
-    commands.format:       python3 -m compileall -q tests tools spike
-    commands.presubmit:    python3 -m compileall -q tests tools spike && python3 tools/check_stdlib_only.py && python3 tests/test_control_docs.py && python3 -m unittest discover -s tests -t . -v
+    commands.test:         tools/py -m unittest discover -s tests -t .
+    commands.test_verbose: tools/py -m unittest discover -s tests -t . -v
+    commands.format:       tools/py -m compileall -q tests tools spike
+    commands.presubmit:    tools/py -m compileall -q tests tools spike && tools/py tools/check_stdlib_only.py && tools/py tests/test_control_docs.py && tools/py -m unittest discover -s tests -t . -v
     every other commands.* slot, data.*, hooks.before_run: empty
+                                     (every Python the commands run goes through tools/py, never bare python3 — D-004)
   .github/workflows/autocoder.yml — the harness's templates/ci.yml, unedited; reads the config on every PR
   .claude/settings.json — init.sh's narrow gh/git rules plus one rule per presubmit segment:
-    Bash(python3 -m compileall:*), Bash(python3 tools/check_stdlib_only.py:*),
-    Bash(python3 tests/test_control_docs.py:*), Bash(python3 -m unittest:*)
+    Bash(tools/py -m compileall:*), Bash(tools/py tools/check_stdlib_only.py:*),
+    Bash(tools/py tests/test_control_docs.py:*), Bash(tools/py -m unittest:*),
+    and the same four with python3, for a session running a command by hand on the cloud VM
+  tools/py — #!/bin/sh; execs the first of python3, python3.11, python3.12, python3.13, python3.14 on PATH
+    whose sys.version_info >= (3, 11), passing its arguments through; exit 1 with one line on stderr
+    naming PLAN §5's floor when none qualifies (D-004)
   tools/check_stdlib_only.py — exit 1 naming any import in spike/ or tests/ outside
     sys.stdlib_module_names ∪ {spike, tests}, except one inside a try whose handler
     names ImportError or ModuleNotFoundError (optional — D-001); exit 0 with one WARN
     line on a Python without sys.stdlib_module_names (< 3.10), since it cannot judge
   ```
-- **Rules:** no file under these paths holds a token, secret or credential — `cloud.triggers` holds ids only; `always_on.enabled` is `true` from the birth commit until the repository is deleted and no session changes it; the workflow is never edited for a command change — the config is; a feature whose `touches:` names C-01 needs a `[test]` smoke step (harness D-055), and no feature of this project does; the test command is written in three places by design — `commands.test` and `commands.presubmit` here, C-02's `tests:` block, and PLAN §5 — and a change to it edits all three in one planning pass, never one alone; every feature of this project declares C-02, so C-02 is uncounted for the per-contract cap and a contract only some features declare is counted (D-003); `sessions.backend` is `cloud` from D-003 on and is changed only by planning.
-- **In code:** `tools/check_stdlib_only.py` carries `# C-01`
-- **Amended by:** birth; D-001 (checker accepts guarded optional imports; `tests:` pins it); D-003 (backend cloud, fixer trigger, concurrency, budget; `tests:` pins the backend)
+- **Rules:** every command that runs Python runs it through `tools/py`, never bare `python3` — the floor is Python 3.11 (PLAN §5), and a suite run below it is not evidence for any verify step (D-004); no file under these paths holds a token, secret or credential — `cloud.triggers` holds ids only; `always_on.enabled` is `true` from the birth commit until the repository is deleted and no session changes it; the workflow is never edited for a command change — the config is; a feature whose `touches:` names C-01 needs a `[test]` smoke step (harness D-055), and no feature of this project does; the test command is written in three places by design — `commands.test` and `commands.presubmit` here, C-02's `tests:` block, and PLAN §5 — and a change to it edits all three in one planning pass, never one alone; every feature of this project declares C-02, so C-02 is uncounted for the per-contract cap and a contract only some features declare is counted (D-003); `sessions.backend` is `cloud` from D-003 on and is changed only by planning.
+- **In code:** `tools/check_stdlib_only.py` and `tools/py` carry `# C-01`
+- **Amended by:** birth; D-001 (checker accepts guarded optional imports; `tests:` pins it); D-003 (backend cloud, fixer trigger, concurrency, budget; `tests:` pins the backend); D-004 (the commands run through `tools/py`, the first Python 3.11+ on PATH; `tests:` pins the floor)
 
 ```yaml
 C-01:
@@ -94,8 +99,9 @@ C-01:
   tests:
     - awk '/^always_on:/{getline; found=($0 ~ /enabled: true/)} END{exit !found}' .autocoder/config.yml
     - awk '/^sessions:/{getline; found=($0 ~ /backend: cloud/)} END{exit !found}' .autocoder/config.yml
-    - python3 tests/test_control_docs.py
-    - python3 tools/check_stdlib_only.py
+    - tools/py -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 11) else 1)'
+    - tools/py tests/test_control_docs.py
+    - tools/py tools/check_stdlib_only.py
   status: settled
 ```
 
@@ -132,16 +138,16 @@ C-01:
                                except an import inside try … except ImportError / ModuleNotFoundError,
                                which is optional and allowed because the file runs without it (D-001)
   ```
-- **Rules:** a capability's module imports no sibling module of `spike` and never `tests`; a capability's test module imports exactly one `spike` module — its own — and `tests/test_package.py` imports the package alone; no test reads or edits the `spike` package's namespace (`dir(spike)`, `del spike.<module>`) — what `spike/__init__.py` defines is read from the file (D-002); no module reaches the network, the clock or the filesystem except `spike.wordcount.main` reading the file it is given and its test writing a `tempfile`; no manifest (`requirements*.txt`, `pyproject.toml`, `setup.cfg`) is ever added — a dependency is out of scope, not a decision; an import outside the standard library is allowed only inside a `try` whose handler names `ImportError` or `ModuleNotFoundError`, and the file must behave correctly when it is absent (D-001).
+- **Rules:** a capability's module imports no sibling module of `spike` and never `tests`; a capability's test module imports exactly one `spike` module — its own — and `tests/test_package.py` imports the package alone; no test reads or edits the `spike` package's namespace (`dir(spike)`, `del spike.<module>`) — what `spike/__init__.py` defines is read from the file (D-002); no module reaches the network, the clock or the filesystem except a file-reading `main` — `spike.wordcount.main`, `spike.linecount.main`, `spike.charcount.main` — reading the file it is given, and its test writing a `tempfile` (D-003, D-004); no manifest (`requirements*.txt`, `pyproject.toml`, `setup.cfg`) is ever added — a dependency is out of scope, not a decision; an import outside the standard library is allowed only inside a `try` whose handler names `ImportError` or `ModuleNotFoundError`, and the file must behave correctly when it is absent (D-001).
 - **In code:** `spike/__init__.py` carries `# C-02`
-- **Amended by:** birth; D-001 (optional-import exemption); D-002 (test_package reads the file, not the namespace); D-003 (four more modules — additive; the existing `tests:` run the suite, so no `tests:` change)
+- **Amended by:** birth; D-001 (optional-import exemption); D-002 (test_package reads the file, not the namespace); D-003 (four more modules — additive; the existing `tests:` run the suite, so no `tests:` change); D-004 (Rules name the three file-reading `main`s; `tests:` run through `tools/py`; SPEC Q1 closed)
 
 ```yaml
 C-02:
   paths: ["spike/**", "tests/**"]
   tests:
-    - python3 -m unittest discover -s tests -t . -v
-    - python3 tools/check_stdlib_only.py
+    - tools/py -m unittest discover -s tests -t . -v
+    - tools/py tools/check_stdlib_only.py
   status: settled
 ```
 

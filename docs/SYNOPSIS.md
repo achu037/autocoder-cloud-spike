@@ -37,6 +37,7 @@ harness's behaviour in the cloud VM is the point.
 - Each `spike` module ends with `if __name__ == "__main__": raise SystemExit(main())`; a test class is `<Module>Tests`.
 - `spike/__init__.py` carries `# C-02`; `tools/check_stdlib_only.py` carries `# C-01`; a definition that implements a contract's Shape says so with a `# C-NN` comment (harness D-044).
 - Verify steps name test ids the suite prints: `tests.test_<module>.<Module>Tests.test_<name>`.
+- The suite and the checks run through `tools/py` — the first Python 3.11+ on PATH — never bare `python3`; output from an older interpreter is not evidence for any verify step (C-01, D-004).
 
 ---
 
