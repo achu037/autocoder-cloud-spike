@@ -15,7 +15,7 @@
 > commands that pin its Shape, run at Stop for every session that declares
 > or touches it).
 >
-> Last amended: 2026-11-30 by D-002
+> Last amended: 2026-11-30 by D-003
 
 ## Status vocabulary
 
@@ -62,9 +62,14 @@ mirrors the registry table.
     always_on.enabled: true          (the one key the spike exists to exercise; harness D-104)
     project.rigor: full
     merge.policy: auto               (moot while no supervisor runs; set so /run never asks)
-    sessions.backend: local          (#350 fires by hand with cloud_fire.py; untouched)
-    cloud.triggers: {author: "", fixer: "", probe: "", test_author: ""}
-                                     (the operator fills author and probe with trigger IDS — never tokens — in #350 step 3)
+    sessions.backend: cloud          (D-003 — the supervisor fires the cloud tasks; #350 fired them by hand before)
+    cloud.triggers: {author: <work task id>, fixer: <the same work task id>, probe: <probe task id>, test_author: ""}
+                                     (trigger IDS, never tokens — the operator filled author and probe in #350 step 3;
+                                     fixer is the work task because its prompt branches on the payload's mode= (D-003);
+                                     the keychain holds one token per account: author, fixer, probe)
+    concurrency: {max_sessions: 3, max_per_contract: 1, uncounted_contracts: ["C-02"]}
+                                     (D-003; harness D-112 — every feature declares C-02, so it is not counted)
+    budget.max_sessions_per_run: 24  (D-003)
     commands.test:         python3 -m unittest discover -s tests -t .
     commands.test_verbose: python3 -m unittest discover -s tests -t . -v
     commands.format:       python3 -m compileall -q tests tools spike
@@ -79,15 +84,16 @@ mirrors the registry table.
     names ImportError or ModuleNotFoundError (optional — D-001); exit 0 with one WARN
     line on a Python without sys.stdlib_module_names (< 3.10), since it cannot judge
   ```
-- **Rules:** no file under these paths holds a token, secret or credential — `cloud.triggers` holds ids only; `always_on.enabled` is `true` from the birth commit until the repository is deleted and no session changes it; the workflow is never edited for a command change — the config is; a feature whose `touches:` names C-01 needs a `[test]` smoke step (harness D-055), and no feature of this project does; the test command is written in three places by design — `commands.test` and `commands.presubmit` here, C-02's `tests:` block, and PLAN §5 — and a change to it edits all three in one planning pass, never one alone.
+- **Rules:** no file under these paths holds a token, secret or credential — `cloud.triggers` holds ids only; `always_on.enabled` is `true` from the birth commit until the repository is deleted and no session changes it; the workflow is never edited for a command change — the config is; a feature whose `touches:` names C-01 needs a `[test]` smoke step (harness D-055), and no feature of this project does; the test command is written in three places by design — `commands.test` and `commands.presubmit` here, C-02's `tests:` block, and PLAN §5 — and a change to it edits all three in one planning pass, never one alone; every feature of this project declares C-02, so C-02 is uncounted for the per-contract cap and a contract only some features declare is counted (D-003); `sessions.backend` is `cloud` from D-003 on and is changed only by planning.
 - **In code:** `tools/check_stdlib_only.py` carries `# C-01`
-- **Amended by:** birth; D-001 (checker accepts guarded optional imports; `tests:` pins it)
+- **Amended by:** birth; D-001 (checker accepts guarded optional imports; `tests:` pins it); D-003 (backend cloud, fixer trigger, concurrency, budget; `tests:` pins the backend)
 
 ```yaml
 C-01:
   paths: [".autocoder/**", ".github/**", ".claude/**", "tools/**"]
   tests:
     - awk '/^always_on:/{getline; found=($0 ~ /enabled: true/)} END{exit !found}' .autocoder/config.yml
+    - awk '/^sessions:/{getline; found=($0 ~ /backend: cloud/)} END{exit !found}' .autocoder/config.yml
     - python3 tests/test_control_docs.py
     - python3 tools/check_stdlib_only.py
   status: settled
@@ -103,14 +109,15 @@ C-01:
                                Pinned by tests/test_package.py, which parses the file; a submodule the
                                import system binds on the package (spike.greet after `import spike.greet`)
                                is not code here (D-002)
-  spike/<module>.py            one per capability — greet.py (CAP-1), wordcount.py (CAP-2)
+  spike/<module>.py            one per capability — greet.py (CAP-1), wordcount.py (CAP-2), reverse.py (CAP-3),
+                               shout.py (CAP-4), linecount.py (CAP-5), charcount.py (CAP-6) (D-003)
     <fn>(…) -> …               the pure function, as PLAN §2.1 signs it
     main(argv: list[str] | None = None) -> int
                                argv None → sys.argv[1:]; prints the result; 0 on success,
                                2 with one usage line on stderr when the argument is missing,
                                1 with the OSError message on stderr when a file cannot be read
-    usage line                 exactly `usage: python3 -m spike.<module> <argument>` on stderr —
-                               `usage: python3 -m spike.greet <name>`, `usage: python3 -m spike.wordcount <file>`
+    usage line                 exactly `usage: python3 -m spike.<module> <argument>` on stderr — `<name>` for greet,
+                               `<text>` for reverse and shout, `<file>` for wordcount, linecount and charcount
     if __name__ == "__main__": raise SystemExit(main())
   tests/__init__.py            empty; created at birth
   tests/test_package.py        the package test — PackageTests.test_spike_package_defines_nothing_public:
@@ -127,7 +134,7 @@ C-01:
   ```
 - **Rules:** a capability's module imports no sibling module of `spike` and never `tests`; a capability's test module imports exactly one `spike` module — its own — and `tests/test_package.py` imports the package alone; no test reads or edits the `spike` package's namespace (`dir(spike)`, `del spike.<module>`) — what `spike/__init__.py` defines is read from the file (D-002); no module reaches the network, the clock or the filesystem except `spike.wordcount.main` reading the file it is given and its test writing a `tempfile`; no manifest (`requirements*.txt`, `pyproject.toml`, `setup.cfg`) is ever added — a dependency is out of scope, not a decision; an import outside the standard library is allowed only inside a `try` whose handler names `ImportError` or `ModuleNotFoundError`, and the file must behave correctly when it is absent (D-001).
 - **In code:** `spike/__init__.py` carries `# C-02`
-- **Amended by:** birth; D-001 (optional-import exemption); D-002 (test_package reads the file, not the namespace)
+- **Amended by:** birth; D-001 (optional-import exemption); D-002 (test_package reads the file, not the namespace); D-003 (four more modules — additive; the existing `tests:` run the suite, so no `tests:` change)
 
 ```yaml
 C-02:

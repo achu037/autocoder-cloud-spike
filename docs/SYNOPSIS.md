@@ -10,10 +10,11 @@
 
 ## What this project is
 
-A throwaway Python package, `spike/`, with two trivial capabilities, built so
-that a Claude Code cloud work session can run the autocoder-harness end to end
-and achu037/autocoder-harness#350 can post twelve verdicts. The code is beside
-the point; the harness's behaviour in the cloud VM is the point.
+A throwaway Python package, `spike/`, with six trivial capabilities, built so
+that Claude Code cloud work sessions can run the autocoder-harness end to end —
+by hand for achu037/autocoder-harness#350's twelve verdicts, and under the
+supervisor, several at once, since D-003. The code is beside the point; the
+harness's behaviour in the cloud VM is the point.
 
 ## Invariants — never violate
 

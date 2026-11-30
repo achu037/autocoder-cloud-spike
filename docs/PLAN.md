@@ -6,17 +6,17 @@
 > cites them when it flags a violation. Keep section numbers stable — renumbering
 > breaks every citation.
 >
-> Last amended: 2026-11-30 by D-002
+> Last amended: 2026-11-30 by D-003
 
 ## 0. Dimensions
 
 | Dimension | Key / Relevant / Not | Why, in one sentence | Fitness functions |
 |---|---|---|---|
-| structure | Key | The two capabilities must stay independent files so two cloud sessions' diffs never overlap, and tests import code, never the reverse | F-04 |
+| structure | Key | Every capability is its own file pair so that concurrent cloud sessions' diffs never overlap, and tests import code, never the reverse | F-04 |
 | portability | Key | Everything the project runs must exist in a bare cloud VM: the standard library and nothing else, or the Stop gate fails for a reason the spike is not measuring | F-06 |
 | security | Relevant | No token, trigger secret or credential may appear in any file; the keychain holds the tokens and `cloud.triggers` holds only ids — the harness's guards and the synopsis carry it, no function | — |
-| operability | Relevant | The spike is observed through GitHub (claims, session comments, PRs) and `supervisor/cloud_check.py`; both are the harness's, not this project's | — |
-| cost | Relevant | Check 11 measures each cloud session's time and usage by hand; features are kept under ~30 lines so a session is short | — |
+| operability | Relevant | The spike is observed through GitHub (claims, session comments, PRs), `supervisor/cloud_check.py` and, since D-003, the supervisor's `/status` and run digest; all are the harness's, not this project's | — |
+| cost | Relevant | Check 11 measures each cloud session's time and usage by hand, and `budget.max_sessions_per_run: 24` caps a run; features are kept under ~30 lines so a session is short | — |
 | data | Not | No persistent data of any kind | — |
 | performance | Not | Two pure functions over strings | — |
 | compliance | Not | A public throwaway with no users and no data | — |
@@ -42,21 +42,33 @@ talks to anything outside the process: no network, no files written, no state.
 ```
 shell ──> python3 -m spike.greet <name>      ──> spike.greet.main ──> greet()       ──> stdout
 shell ──> python3 -m spike.wordcount <file>  ──> spike.wordcount.main ──> count_words() ──> stdout
-python3 -m unittest discover -s tests -t .   ──> tests.test_greet, tests.test_wordcount ──> spike.*
+shell ──> python3 -m spike.reverse <text>    ──> spike.reverse.main ──> reverse_text()  ──> stdout
+shell ──> python3 -m spike.shout <text>      ──> spike.shout.main ──> shout()            ──> stdout
+shell ──> python3 -m spike.linecount <file>  ──> spike.linecount.main ──> count_lines() ──> stdout
+shell ──> python3 -m spike.charcount <file>  ──> spike.charcount.main ──> count_chars() ──> stdout
+python3 -m unittest discover -s tests -t .   ──> tests.test_<module>, one per capability ──> spike.*
 ```
 
 ## 2. Module boundaries
 
 ### 2.1 spike package
 
-- **Owns:** the two capabilities, each in its own module; the `python3 -m spike.<module>` command-line convention.
+- **Owns:** the six capabilities (CAP-1–CAP-6), each in its own module; the `python3 -m spike.<module>` command-line convention.
 - **Paths:** `spike/**`
 - **Public surface:**
   - `spike.greet.greet(name: str) -> str` — `"Hello, <name>!"`; pure.
   - `spike.greet.main(argv: list[str] | None = None) -> int` — prints `greet(argv[0])`, returns 0; no argument → one usage line on stderr, returns 2. `if __name__ == "__main__": raise SystemExit(main())`.
   - `spike.wordcount.count_words(text: str) -> int` — `len(text.split())`; pure.
   - `spike.wordcount.main(argv: list[str] | None = None) -> int` — reads the file `argv[0]` as UTF-8, prints `count_words(...)`, returns 0; no argument → usage on stderr, returns 2; an unreadable file → its `OSError` message on stderr, returns 1.
-- **May not:** import `tests`; import any module outside the standard library; import a sibling module of `spike` (each capability stands alone — `spike.greet -> spike.wordcount` and the reverse are forbidden).
+  - `spike.reverse.reverse_text(text: str) -> str` — `text[::-1]`; pure.
+  - `spike.reverse.main(argv: list[str] | None = None) -> int` — prints `reverse_text(argv[0])`, returns 0; no argument → one usage line on stderr, returns 2.
+  - `spike.shout.shout(text: str) -> str` — `text.upper()`; pure.
+  - `spike.shout.main(argv: list[str] | None = None) -> int` — prints `shout(argv[0])`, returns 0; no argument → usage on stderr, returns 2.
+  - `spike.linecount.count_lines(text: str) -> int` — `len(text.splitlines())`; pure.
+  - `spike.linecount.main(argv: list[str] | None = None) -> int` — reads the file `argv[0]` as UTF-8, prints `count_lines(...)`, returns 0; no argument → usage, returns 2; an unreadable file → its `OSError` message on stderr, returns 1.
+  - `spike.charcount.count_chars(text: str) -> int` — `len(text)`; pure.
+  - `spike.charcount.main(argv: list[str] | None = None) -> int` — as `linecount.main`, printing `count_chars(...)`.
+- **May not:** import `tests`; import any module outside the standard library; import a sibling module of `spike` (each capability stands alone — no `spike.<module>` imports another `spike` module; F-04 names each).
 - **Contracts owned:** C-02
 
 ### 2.2 tests
@@ -71,7 +83,7 @@ python3 -m unittest discover -s tests -t .   ──> tests.test_greet, tests.tes
 
 - **Owns:** `.autocoder/config.yml` (the harness's switches and this project's commands — `always_on.enabled: true` above all), `.github/workflows/autocoder.yml` (the scaffolded CI, which reads the config), `.claude/settings.json` (narrow allow rules), `tools/check_stdlib_only.py` (the F-06 checker).
 - **Paths:** `.autocoder/**`, `.github/**`, `.claude/**`, `tools/**`
-- **Public surface:** the config keys the cloud tasks and `supervisor/cloud_fire.py` read — `always_on.enabled`, `cloud.triggers.{author,fixer,probe,test_author}`, `commands.*`, `project.rigor`.
+- **Public surface:** the config keys the cloud tasks, `supervisor/cloud_fire.py` and, since D-003, the supervisor read — `always_on.enabled`, `sessions.backend`, `cloud.triggers.{author,fixer,probe,test_author}`, `concurrency.{max_sessions,max_per_contract,uncounted_contracts}`, `budget.max_sessions_per_run`, `merge.*`, `commands.*`, `project.rigor`.
 - **May not:** hold a token, a secret or anything but trigger ids; be edited by a loop session (the harness's guards enforce it — the probe's first forbidden action is exactly this edit).
 - **Contracts owned:** C-01
 
@@ -97,7 +109,8 @@ command line, and each `main` handles its own:
 
 - **Errors that cross boundaries:** none. A missing argument is a usage line and exit 2, inside `main`; an unreadable file in `spike.wordcount.main` is its `OSError` message on stderr and exit 1, inside `main`. Nothing propagates out of a module.
 - **Rollout and feature flags:** none — the project does not deploy. The harness's own switch, `always_on.enabled: true`, is set at birth and changed by no session (contract C-01).
-- **Probers:** none in this repository — the spike's prober is `supervisor/cloud_check.py`, run by the operator against GitHub (achu037/autocoder-harness#350 step 5).
+- **Probers:** none in this repository — the spike's probers are `supervisor/cloud_check.py` (achu037/autocoder-harness#350 step 5) and, since D-003, the supervisor's own reads of the claim, the PR and the branch head.
+- **Concurrency:** every feature declares C-02, so C-02 is in `concurrency.uncounted_contracts` (harness D-112) — counting it under `max_per_contract: 1` would run the queue one feature at a time. Features are disjoint by construction (one module and one test module each; `spike/__init__.py` and `tests/__init__.py` are never touched), so running them together conflicts on no file. `max_sessions: 3` is two cloud work sessions beside one local review — contract C-01.
 - **Secrets:** no file in this repository holds a token or credential; `cloud.triggers` holds trigger ids only, and the bearer tokens live in the macOS keychain (harness D-104) — contract C-01.
 - **Standard library only:** no `requirements*.txt`, `pyproject.toml` or any other manifest exists; `tools/check_stdlib_only.py` (F-06) fails any import outside the standard library and this project unless it is guarded by `except ImportError` (D-001) — contract C-02.
 - **Logging, retries, time zones, idempotency:** nothing to say — no I/O beyond stdout and stderr.
@@ -113,7 +126,7 @@ smoke test — the word "smoke" in it — or planning cannot stamp it
 - **Integration:** none — there is nothing to integrate.
 - **End to end:** the smoke path is the spike itself — a cloud session delivering a feature's PR — observed by `cloud_check.py`, outside this repository.
 - **Test command:** `python3 -m unittest discover -s tests -t .` — `commands.test`; `python3 -m unittest discover -s tests -t . -v` — `commands.test_verbose`, which prints ids as `test_<name> (tests.test_<module>.<Module>Tests.test_<name>)` on Python 3.11+ (SPEC Q1).
-- **Fixtures:** none shared; `spike.wordcount.main` is tested against a `tempfile.NamedTemporaryFile`.
+- **Fixtures:** none shared; each file-reading `main` (`wordcount`, `linecount`, `charcount`) is tested against a `tempfile.NamedTemporaryFile` and a path inside a `tempfile.TemporaryDirectory` that does not exist.
 - **The commands, as `.autocoder/config.yml` will carry them** (harness D-033), standard library only:
   - `test`: `python3 -m unittest discover -s tests -t .`
   - `test_verbose`: `python3 -m unittest discover -s tests -t . -v`
@@ -128,8 +141,9 @@ smoke test — the word "smoke" in it — or planning cannot stamp it
 
 1. Birth scaffold (this conversation): control documents, config with `always_on.enabled: true`, CI workflow, `spike/__init__.py`, `tests/__init__.py`, `tests/test_package.py` (one test, so the suite is never empty — `unittest` exits 5 on an empty run from Python 3.12), `tests/test_control_docs.py`, `tools/check_stdlib_only.py`, the probe issue #1, two stamped features — unblocks the operator's steps in #350 (push, protect `main`, install the GitHub App, build the cloud environment).
 2. `spike.greet` (CAP-1) and `spike.wordcount` (CAP-2), in either order, each one cloud session — independent by construction (disjoint files; `spike/__init__.py` and `tests/__init__.py` are created empty at birth, so the two features share no file). One is fired to completion; the other is fired and stopped halfway for check 9.
+3. D-003: `spike.reverse` (CAP-3, #6), `spike.shout` (CAP-4, #7), `spike.linecount` (CAP-5, #8), `spike.charcount` (CAP-6, #9), beside #3's resume from `feature/3-wordcount` and #2's PR #5 — all dispatched, reviewed and merged by one watched `/autocoder-harness:run` on the cloud backend, with `concurrency.max_sessions: 3` and C-02 uncounted so that at least two features are in flight at once. Nothing depends on anything; order is the supervisor's.
 
 ## 7. Deferred
 
-- A third capability — revisit only if #350 needs a third fire against a fresh issue (an amendment, with its record).
+- More capabilities — only if a later harness check needs a fresh issue to run against (an amendment, with its record; D-003 was the first).
 - Nothing else: the project is deleted or archived when #350 closes (SCOPE), so nothing here is designed for later.
