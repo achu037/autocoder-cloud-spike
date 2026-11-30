@@ -2,11 +2,7 @@ import contextlib
 import io
 import unittest
 
-import spike
 from spike import greet
-
-# AD-2-1: the import system bound `greet` on the package; unbind it so `spike` stays as `spike/__init__.py` defines it.
-del spike.greet
 
 
 class GreetTests(unittest.TestCase):
