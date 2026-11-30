@@ -8,13 +8,14 @@ six trivial capabilities and is beside the point. Deleted when the spike is done
 
 ## Build, test, run
 
-Standard library only — nothing to install, nothing to activate.
+Standard library only — nothing to install, nothing to activate. Python 3.11+:
+`tools/py` picks the first such interpreter on PATH (D-004); never run the suite with a bare `python3`.
 
 ```bash
-python3 -m unittest discover -s tests -t . -v      # the suite; ids as tests.test_<module>.<Module>Tests.test_<name>
-python3 -m compileall -q tests tools spike         # the "format" slot: a syntax check (the stdlib has no formatter)
-python3 tools/check_stdlib_only.py                 # F-06: no import outside the standard library
-python3 tests/test_control_docs.py                 # F-00: the control documents agree with each other
+tools/py -m unittest discover -s tests -t . -v     # the suite; ids as tests.test_<module>.<Module>Tests.test_<name>
+tools/py -m compileall -q tests tools spike        # the "format" slot: a syntax check (the stdlib has no formatter)
+tools/py tools/check_stdlib_only.py                # F-06: no import outside the standard library
+tools/py tests/test_control_docs.py                # F-00: the control documents agree with each other
 python3 -m spike.greet <name>                      # CAP-1, once #2 lands
 python3 -m spike.wordcount <file>                  # CAP-2, once #3 lands
 python3 -m spike.reverse <text>                    # CAP-3, once #6 lands
@@ -30,7 +31,7 @@ The presubmit is those first four, in that order, as `.autocoder/config.yml`
 
 - `spike/<module>.py` — one module per capability: a pure function and a `main(argv) -> int` (PLAN §2.1, contract C-02)
 - `tests/test_<module>.py` — one `unittest.TestCase` class, `<Module>Tests`, per module; CLIs are tested by calling `main([...])`, never a subprocess
-- `tools/check_stdlib_only.py` — the F-06 checker
+- `tools/check_stdlib_only.py` — the F-06 checker · `tools/py` — the interpreter chooser (Python 3.11+)
 - `.autocoder/config.yml` — the harness's switches; `always_on.enabled: true` is why this repository exists (contract C-01)
 
 ## Control documents
@@ -38,7 +39,7 @@ The presubmit is those first four, in that order, as `.autocoder/config.yml`
 - `docs/SPEC.md` — frozen birth record · `docs/SCOPE.md` — current scope (CAP-1–CAP-6)
 - `docs/PLAN.md` — architecture, module boundaries, commands · `docs/contracts.md` — C-01, C-02
 - `docs/SYNOPSIS.md` — the invariants every session is given · `docs/fitness.md` — F-04, F-06
-- `docs/decisions/` — decision records D-001–D-003
+- `docs/decisions/` — decision records D-001–D-004
 
 ## Harness rules that apply here
 

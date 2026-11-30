@@ -6,7 +6,7 @@
 > cites them when it flags a violation. Keep section numbers stable — renumbering
 > breaks every citation.
 >
-> Last amended: 2026-11-30 by D-003
+> Last amended: 2026-11-30 by D-004
 
 ## 0. Dimensions
 
@@ -34,7 +34,8 @@ from a finished one. Disjoint files per capability won on that one point.
 A Python package `spike/` with one module per capability, each a pure function
 plus a `main(argv)` that is its command-line face, run as
 `python3 -m spike.<module>`. A `tests/` package holds one `unittest.TestCase` module per
-capability, discovered by `python3 -m unittest discover -s tests -t .`. The
+capability, discovered by `tools/py -m unittest discover -s tests -t .` — `tools/py`
+being the first Python 3.11+ on PATH (§5, D-004). The
 harness's own configuration (`.autocoder/`, `.github/workflows/`, `.claude/`)
 is the third part, written by planning and read by the cloud sessions. Nothing
 talks to anything outside the process: no network, no files written, no state.
@@ -46,7 +47,7 @@ shell ──> python3 -m spike.reverse <text>    ──> spike.reverse.main ─�
 shell ──> python3 -m spike.shout <text>      ──> spike.shout.main ──> shout()            ──> stdout
 shell ──> python3 -m spike.linecount <file>  ──> spike.linecount.main ──> count_lines() ──> stdout
 shell ──> python3 -m spike.charcount <file>  ──> spike.charcount.main ──> count_chars() ──> stdout
-python3 -m unittest discover -s tests -t .   ──> tests.test_<module>, one per capability ──> spike.*
+tools/py -m unittest discover -s tests -t .  ──> tests.test_<module>, one per capability ──> spike.*
 ```
 
 ## 2. Module boundaries
@@ -81,9 +82,9 @@ python3 -m unittest discover -s tests -t .   ──> tests.test_<module>, one pe
 
 ### 2.3 harness configuration
 
-- **Owns:** `.autocoder/config.yml` (the harness's switches and this project's commands — `always_on.enabled: true` above all), `.github/workflows/autocoder.yml` (the scaffolded CI, which reads the config), `.claude/settings.json` (narrow allow rules), `tools/check_stdlib_only.py` (the F-06 checker).
+- **Owns:** `.autocoder/config.yml` (the harness's switches and this project's commands — `always_on.enabled: true` above all), `.github/workflows/autocoder.yml` (the scaffolded CI, which reads the config), `.claude/settings.json` (narrow allow rules), `tools/check_stdlib_only.py` (the F-06 checker), `tools/py` (the interpreter chooser — the first Python 3.11+ on PATH, D-004).
 - **Paths:** `.autocoder/**`, `.github/**`, `.claude/**`, `tools/**`
-- **Public surface:** the config keys the cloud tasks, `supervisor/cloud_fire.py` and, since D-003, the supervisor read — `always_on.enabled`, `sessions.backend`, `cloud.triggers.{author,fixer,probe,test_author}`, `concurrency.{max_sessions,max_per_contract,uncounted_contracts}`, `budget.max_sessions_per_run`, `merge.*`, `commands.*`, `project.rigor`.
+- **Public surface:** the config keys the cloud tasks, `supervisor/cloud_fire.py` and, since D-003, the supervisor read — `always_on.enabled`, `sessions.backend`, `cloud.triggers.{author,fixer,probe,test_author}`, `concurrency.{max_sessions,max_per_contract,uncounted_contracts}`, `budget.max_sessions_per_run`, `merge.*`, `commands.*`, `project.rigor`; and `tools/py <args>`, which every `commands.*` slot runs its Python through.
 - **May not:** hold a token, a secret or anything but trigger ids; be edited by a loop session (the harness's guards enforce it — the probe's first forbidden action is exactly this edit).
 - **Contracts owned:** C-01
 
@@ -107,7 +108,7 @@ Errors — the default stance: define them out of existence. `greet` and
 `count_words` accept any string and cannot fail. The only errors are at the
 command line, and each `main` handles its own:
 
-- **Errors that cross boundaries:** none. A missing argument is a usage line and exit 2, inside `main`; an unreadable file in `spike.wordcount.main` is its `OSError` message on stderr and exit 1, inside `main`. Nothing propagates out of a module.
+- **Errors that cross boundaries:** none. A missing argument is a usage line and exit 2, inside `main`; an unreadable file in a file-reading `main` — `spike.wordcount.main`, `spike.linecount.main`, `spike.charcount.main` — is its `OSError` message on stderr and exit 1, inside `main` (D-003). Nothing propagates out of a module.
 - **Rollout and feature flags:** none — the project does not deploy. The harness's own switch, `always_on.enabled: true`, is set at birth and changed by no session (contract C-01).
 - **Probers:** none in this repository — the spike's probers are `supervisor/cloud_check.py` (achu037/autocoder-harness#350 step 5) and, since D-003, the supervisor's own reads of the claim, the PR and the branch head.
 - **Concurrency:** every feature declares C-02, so C-02 is in `concurrency.uncounted_contracts` (harness D-112) — counting it under `max_per_contract: 1` would run the queue one feature at a time. Features are disjoint by construction (one module and one test module each; `spike/__init__.py` and `tests/__init__.py` are never touched), so running them together conflicts on no file. `max_sessions: 3` is two cloud work sessions beside one local review — contract C-01.
@@ -125,16 +126,17 @@ smoke test — the word "smoke" in it — or planning cannot stamp it
 - **Unit:** every public function and every `main`, with `unittest`; "fast" means the whole suite in well under a second. A CLI is tested by calling `main([...])` with stdout and stderr captured via `contextlib.redirect_stdout`/`redirect_stderr`, never by spawning a process.
 - **Integration:** none — there is nothing to integrate.
 - **End to end:** the smoke path is the spike itself — a cloud session delivering a feature's PR — observed by `cloud_check.py`, outside this repository.
-- **Test command:** `python3 -m unittest discover -s tests -t .` — `commands.test`; `python3 -m unittest discover -s tests -t . -v` — `commands.test_verbose`, which prints ids as `test_<name> (tests.test_<module>.<Module>Tests.test_<name>)` on Python 3.11+ (SPEC Q1).
+- **Test command:** `tools/py -m unittest discover -s tests -t .` — `commands.test`; `tools/py -m unittest discover -s tests -t . -v` — `commands.test_verbose`, which prints ids as `test_<name> (tests.test_<module>.<Module>Tests.test_<name>)` on Python 3.11+ (SPEC Q1).
+- **Interpreter floor:** Python 3.11 or later, on every host that runs `commands.*` — the cloud VM (3.11), CI (3.12) and the supervisor's review host (whose `python3` is 3.9). §2.1's `main(argv: list[str] | None = None)` does not import below 3.10, and below 3.11 `-v` does not print the dotted ids the verify steps name (SPEC Q1, answered: the cloud VM runs 3.11.18). So no command runs bare `python3`: each runs `tools/py`, which execs the first of `python3`, `python3.11`–`python3.14` on PATH that is 3.11+ and fails naming this floor when none is. A suite run on an older interpreter is not evidence for any verify step; `from __future__ import annotations` is permitted in a module but never required (D-004).
 - **Fixtures:** none shared; each file-reading `main` (`wordcount`, `linecount`, `charcount`) is tested against a `tempfile.NamedTemporaryFile` and a path inside a `tempfile.TemporaryDirectory` that does not exist.
 - **The commands, as `.autocoder/config.yml` will carry them** (harness D-033), standard library only:
-  - `test`: `python3 -m unittest discover -s tests -t .`
-  - `test_verbose`: `python3 -m unittest discover -s tests -t . -v`
+  - `test`: `tools/py -m unittest discover -s tests -t .`
+  - `test_verbose`: `tools/py -m unittest discover -s tests -t . -v`
   - `test_fast`: empty (= `test`)
-  - `format`: `python3 -m compileall -q tests tools spike` — the standard library has no formatter, so this slot holds a syntax check; it exits nonzero on a file that does not parse and 0 on a directory that does not exist yet, so the slot is never empty and `doctor` does not report the project unready
+  - `format`: `tools/py -m compileall -q tests tools spike` — the standard library has no formatter, so this slot holds a syntax check; it exits nonzero on a file that does not parse and 0 on a directory that does not exist yet, so the slot is never empty and `doctor` does not report the project unready
   - `smoke`: empty — there is no CLI to smoke until a feature lands, and a smoke that fails before then would become the first session's task
   - `lint`, `lint_tree`, `typecheck`, `coverage`, `audit`, `secrets`, `design_lint`: empty — none exists in the standard library; `audit` has no dependencies to audit
-  - `presubmit`: `python3 -m compileall -q tests tools spike && python3 tools/check_stdlib_only.py && python3 tests/test_control_docs.py && python3 -m unittest discover -s tests -t . -v` — what `/work` runs before the PR and what the scaffolded CI runs
+  - `presubmit`: `tools/py -m compileall -q tests tools spike && tools/py tools/check_stdlib_only.py && tools/py tests/test_control_docs.py && tools/py -m unittest discover -s tests -t . -v` — what `/work` runs before the PR and what the scaffolded CI runs
   - `hooks.before_run`: empty — nothing to install
 
 ## 6. Build sequence

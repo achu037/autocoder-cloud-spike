@@ -36,7 +36,11 @@
       "Bash(python3 -m compileall:*)",
       "Bash(python3 tools/check_stdlib_only.py:*)",
       "Bash(python3 tests/test_control_docs.py:*)",
-      "Bash(python3 -m unittest:*)"
+      "Bash(python3 -m unittest:*)",
+      "Bash(tools/py -m compileall:*)",
+      "Bash(tools/py tools/check_stdlib_only.py:*)",
+      "Bash(tools/py tests/test_control_docs.py:*)",
+      "Bash(tools/py -m unittest:*)"
     ]
   }
 }

@@ -285,7 +285,7 @@ pricing: {}
 # `format` as not ready. `{file}` in `lint` is substituted with the edited path
 # after each edit; without the placeholder the path is appended.
 commands:
-  test: "python3 -m unittest discover -s tests -t ."   # stdlib only (PLAN §5, C-01)
+  test: "tools/py -m unittest discover -s tests -t ."   # stdlib only (PLAN §5, C-01); tools/py = the first Python 3.11+ on PATH (D-004)
   lint: ""                    # e.g. "ruff check {file}"
   lint_tree: ""               # the exact whole-tree lint the Stop gate, the presubmit
                               # fallback and CI run, e.g. "ruff check ."; empty = `lint`
@@ -293,7 +293,7 @@ commands:
                               # with it — set it when `lint` passes {file} to an option (D-071)
   smoke: ""                   # e.g. "python -c 'import myapp'" — a failure here
                               # becomes the work session's task, not an abort
-  format: "python3 -m compileall -q tests tools spike"   # the stdlib has no formatter: a syntax
+  format: "tools/py -m compileall -q tests tools spike"   # the stdlib has no formatter: a syntax
                               # check keeps the slot armed (PLAN §5); exit 0 on a missing dir
   typecheck: ""               # e.g. "mypy src"
   test_fast: ""               # what the Stop gate runs instead of `test`, e.g.
@@ -302,13 +302,13 @@ commands:
                               # the tests do, e.g. "coverage run -m pytest -q && coverage report | tail -1"
   audit: ""                   # e.g. "pip-audit" or "npm audit --audit-level=high"
   secrets: ""                 # e.g. "gitleaks detect --no-banner"
-  presubmit: "python3 -m compileall -q tests tools spike && python3 tools/check_stdlib_only.py && python3 tests/test_control_docs.py && python3 -m unittest discover -s tests -t . -v"
+  presubmit: "tools/py -m compileall -q tests tools spike && tools/py tools/check_stdlib_only.py && tools/py tests/test_control_docs.py && tools/py -m unittest discover -s tests -t . -v"
                               # what /work runs before the PR and what the
                               # scaffolded CI runs; empty = format, lint,
                               # typecheck, test in that order; set without
                               # `test` as an &&-segment, /work runs `test`
                               # right after it (D-080)
-  test_verbose: "python3 -m unittest discover -s tests -t . -v"   # ids as tests.test_<m>.<M>Tests.test_<n> (3.11+)
+  test_verbose: "tools/py -m unittest discover -s tests -t . -v"   # ids as tests.test_<m>.<M>Tests.test_<n> (3.11+)
                               # the suite with test ids visible, e.g.
                               # "python3 -m pytest -v"; the review runs it so
                               # [test] verify steps can be matched (D-037)

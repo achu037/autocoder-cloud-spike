@@ -10,7 +10,7 @@
 > test, `F-01` `commands.test`, `F-02` `commands.lint`, `F-03` `commands.smoke`,
 > `F-05` `data.schema_check`. Number yours from `F-04`, then `F-06` onward.
 >
-> Last amended: 2026-11-30 by D-003
+> Last amended: 2026-11-30 by D-004
 
 ## How a function is declared
 
@@ -70,14 +70,15 @@ property that keeps the Stop gate green in a cloud VM that installs nothing
 (PLAN §0 portability, §2.4, §4; C-02's import rule). An import inside a `try`
 whose handler catches `ImportError` or `ModuleNotFoundError` is optional and
 passes (D-001). On a Python older than 3.10 the checker cannot judge and says
-so, exit 0.
+so, exit 0 — a path `tools/py` never takes, since it runs the checker on the
+first Python 3.11+ on PATH (D-004).
 
 ```yaml
 F-06:
   dimension: portability
   kind: atomic
   trigger: stop
-  command: "python3 tools/check_stdlib_only.py"
+  command: "tools/py tools/check_stdlib_only.py"
   blocking: true
   timeout_ms: 60000
   protects: [C-02, PLAN 2.4, PLAN 4]
