@@ -6,7 +6,7 @@
 > cites them when it flags a violation. Keep section numbers stable — renumbering
 > breaks every citation.
 >
-> Last amended: 2026-11-26 by birth
+> Last amended: 2026-11-30 by D-002
 
 ## 0. Dimensions
 
@@ -63,7 +63,7 @@ python3 -m unittest discover -s tests -t .   ──> tests.test_greet, tests.tes
 
 - **Owns:** the unit tests, one module per capability, and the harness's control-documents test.
 - **Paths:** `tests/**`
-- **Public surface:** `tests/test_<module>.py`, one `unittest.TestCase` class named `<Module>Tests` per module, every test method `test_*`; `tests/__init__.py` empty so discovery names tests `tests.test_<module>.<Module>Tests.test_<name>`. `tests/test_control_docs.py` is the harness's F-00 (harness D-040), amended only in planning.
+- **Public surface:** `tests/test_<module>.py`, one `unittest.TestCase` class named `<Module>Tests` per module, every test method `test_*`; `tests/__init__.py` empty so discovery names tests `tests.test_<module>.<Module>Tests.test_<name>`. `tests/test_control_docs.py` is the harness's F-00 (harness D-040), amended only in planning. `tests/test_package.py` pins C-02's rule that `spike/__init__.py` holds no statement by parsing the file — never by reading the package namespace, which the import system fills (D-002); amended only in planning.
 - **May not:** reach the network or the clock; import anything outside the standard library and `spike`, except optionally under `except ImportError` (D-001); write files outside `tempfile`.
 - **Contracts owned:** none (the convention is C-02's).
 

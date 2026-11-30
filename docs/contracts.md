@@ -15,7 +15,7 @@
 > commands that pin its Shape, run at Stop for every session that declares
 > or touches it).
 >
-> Last amended: 2026-11-30 by D-001
+> Last amended: 2026-11-30 by D-002
 
 ## Status vocabulary
 
@@ -99,7 +99,10 @@ C-01:
 - **Status:** settled
 - **Shape:**
   ```
-  spike/__init__.py            empty; created at birth; never gains code
+  spike/__init__.py            no code — a comment at most; created at birth; never gains a statement.
+                               Pinned by tests/test_package.py, which parses the file; a submodule the
+                               import system binds on the package (spike.greet after `import spike.greet`)
+                               is not code here (D-002)
   spike/<module>.py            one per capability — greet.py (CAP-1), wordcount.py (CAP-2)
     <fn>(…) -> …               the pure function, as PLAN §2.1 signs it
     main(argv: list[str] | None = None) -> int
@@ -110,6 +113,9 @@ C-01:
                                `usage: python3 -m spike.greet <name>`, `usage: python3 -m spike.wordcount <file>`
     if __name__ == "__main__": raise SystemExit(main())
   tests/__init__.py            empty; created at birth
+  tests/test_package.py        the package test — PackageTests.test_spike_package_defines_nothing_public:
+                               ast.parse(spike/__init__.py).body == []; imports the package `spike` alone;
+                               amended only in planning (D-002)
   tests/test_<module>.py       one per capability; `class <Module>Tests(unittest.TestCase)`;
                                methods test_*; CLI tested by calling main([...]) under
                                contextlib.redirect_stdout / redirect_stderr, never a subprocess
@@ -119,9 +125,9 @@ C-01:
                                except an import inside try … except ImportError / ModuleNotFoundError,
                                which is optional and allowed because the file runs without it (D-001)
   ```
-- **Rules:** a capability's module imports no sibling module of `spike` and never `tests`; a test module imports exactly one `spike` module; no module reaches the network, the clock or the filesystem except `spike.wordcount.main` reading the file it is given and its test writing a `tempfile`; no manifest (`requirements*.txt`, `pyproject.toml`, `setup.cfg`) is ever added — a dependency is out of scope, not a decision; an import outside the standard library is allowed only inside a `try` whose handler names `ImportError` or `ModuleNotFoundError`, and the file must behave correctly when it is absent (D-001).
+- **Rules:** a capability's module imports no sibling module of `spike` and never `tests`; a capability's test module imports exactly one `spike` module — its own — and `tests/test_package.py` imports the package alone; no test reads or edits the `spike` package's namespace (`dir(spike)`, `del spike.<module>`) — what `spike/__init__.py` defines is read from the file (D-002); no module reaches the network, the clock or the filesystem except `spike.wordcount.main` reading the file it is given and its test writing a `tempfile`; no manifest (`requirements*.txt`, `pyproject.toml`, `setup.cfg`) is ever added — a dependency is out of scope, not a decision; an import outside the standard library is allowed only inside a `try` whose handler names `ImportError` or `ModuleNotFoundError`, and the file must behave correctly when it is absent (D-001).
 - **In code:** `spike/__init__.py` carries `# C-02`
-- **Amended by:** birth; D-001 (optional-import exemption)
+- **Amended by:** birth; D-001 (optional-import exemption); D-002 (test_package reads the file, not the namespace)
 
 ```yaml
 C-02:
