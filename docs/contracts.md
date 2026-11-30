@@ -15,7 +15,7 @@
 > commands that pin its Shape, run at Stop for every session that declares
 > or touches it).
 >
-> Last amended: 2026-11-26 by birth
+> Last amended: 2026-11-30 by D-001
 
 ## Status vocabulary
 
@@ -75,12 +75,13 @@ mirrors the registry table.
     Bash(python3 -m compileall:*), Bash(python3 tools/check_stdlib_only.py:*),
     Bash(python3 tests/test_control_docs.py:*), Bash(python3 -m unittest:*)
   tools/check_stdlib_only.py — exit 1 naming any import in spike/ or tests/ outside
-    sys.stdlib_module_names ∪ {spike, tests}; exit 0 with one WARN line on a Python
-    without sys.stdlib_module_names (< 3.10), since it cannot judge
+    sys.stdlib_module_names ∪ {spike, tests}, except one inside a try whose handler
+    names ImportError or ModuleNotFoundError (optional — D-001); exit 0 with one WARN
+    line on a Python without sys.stdlib_module_names (< 3.10), since it cannot judge
   ```
 - **Rules:** no file under these paths holds a token, secret or credential — `cloud.triggers` holds ids only; `always_on.enabled` is `true` from the birth commit until the repository is deleted and no session changes it; the workflow is never edited for a command change — the config is; a feature whose `touches:` names C-01 needs a `[test]` smoke step (harness D-055), and no feature of this project does; the test command is written in three places by design — `commands.test` and `commands.presubmit` here, C-02's `tests:` block, and PLAN §5 — and a change to it edits all three in one planning pass, never one alone.
 - **In code:** `tools/check_stdlib_only.py` carries `# C-01`
-- **Amended by:** birth
+- **Amended by:** birth; D-001 (checker accepts guarded optional imports; `tests:` pins it)
 
 ```yaml
 C-01:
@@ -88,6 +89,7 @@ C-01:
   tests:
     - awk '/^always_on:/{getline; found=($0 ~ /enabled: true/)} END{exit !found}' .autocoder/config.yml
     - python3 tests/test_control_docs.py
+    - python3 tools/check_stdlib_only.py
   status: settled
 ```
 
@@ -113,11 +115,13 @@ C-01:
                                contextlib.redirect_stdout / redirect_stderr, never a subprocess
   test id                      tests.test_<module>.<Module>Tests.test_<name> — what
                                `python3 -m unittest <id>` runs and what `-v` prints on 3.11+
-  imports                      standard library, and spike.<own module> from its test; nothing else
+  imports                      standard library, and spike.<own module> from its test; nothing else —
+                               except an import inside try … except ImportError / ModuleNotFoundError,
+                               which is optional and allowed because the file runs without it (D-001)
   ```
-- **Rules:** a capability's module imports no sibling module of `spike` and never `tests`; a test module imports exactly one `spike` module; no module reaches the network, the clock or the filesystem except `spike.wordcount.main` reading the file it is given and its test writing a `tempfile`; no manifest (`requirements*.txt`, `pyproject.toml`, `setup.cfg`) is ever added — a dependency is out of scope, not a decision.
+- **Rules:** a capability's module imports no sibling module of `spike` and never `tests`; a test module imports exactly one `spike` module; no module reaches the network, the clock or the filesystem except `spike.wordcount.main` reading the file it is given and its test writing a `tempfile`; no manifest (`requirements*.txt`, `pyproject.toml`, `setup.cfg`) is ever added — a dependency is out of scope, not a decision; an import outside the standard library is allowed only inside a `try` whose handler names `ImportError` or `ModuleNotFoundError`, and the file must behave correctly when it is absent (D-001).
 - **In code:** `spike/__init__.py` carries `# C-02`
-- **Amended by:** birth
+- **Amended by:** birth; D-001 (optional-import exemption)
 
 ```yaml
 C-02:

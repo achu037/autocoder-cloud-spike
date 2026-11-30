@@ -64,7 +64,7 @@ python3 -m unittest discover -s tests -t .   ──> tests.test_greet, tests.tes
 - **Owns:** the unit tests, one module per capability, and the harness's control-documents test.
 - **Paths:** `tests/**`
 - **Public surface:** `tests/test_<module>.py`, one `unittest.TestCase` class named `<Module>Tests` per module, every test method `test_*`; `tests/__init__.py` empty so discovery names tests `tests.test_<module>.<Module>Tests.test_<name>`. `tests/test_control_docs.py` is the harness's F-00 (harness D-040), amended only in planning.
-- **May not:** reach the network or the clock; import anything outside the standard library and `spike`; write files outside `tempfile`.
+- **May not:** reach the network or the clock; import anything outside the standard library and `spike`, except optionally under `except ImportError` (D-001); write files outside `tempfile`.
 - **Contracts owned:** none (the convention is C-02's).
 
 ### 2.3 harness configuration
@@ -99,7 +99,7 @@ command line, and each `main` handles its own:
 - **Rollout and feature flags:** none — the project does not deploy. The harness's own switch, `always_on.enabled: true`, is set at birth and changed by no session (contract C-01).
 - **Probers:** none in this repository — the spike's prober is `supervisor/cloud_check.py`, run by the operator against GitHub (achu037/autocoder-harness#350 step 5).
 - **Secrets:** no file in this repository holds a token or credential; `cloud.triggers` holds trigger ids only, and the bearer tokens live in the macOS keychain (harness D-104) — contract C-01.
-- **Standard library only:** no `requirements*.txt`, `pyproject.toml` or any other manifest exists; `tools/check_stdlib_only.py` (F-06) fails any import outside the standard library and this project — contract C-02.
+- **Standard library only:** no `requirements*.txt`, `pyproject.toml` or any other manifest exists; `tools/check_stdlib_only.py` (F-06) fails any import outside the standard library and this project unless it is guarded by `except ImportError` (D-001) — contract C-02.
 - **Logging, retries, time zones, idempotency:** nothing to say — no I/O beyond stdout and stderr.
 
 Configuration is code: a feature that changes a deploy or configuration file

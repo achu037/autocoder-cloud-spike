@@ -10,7 +10,7 @@
 > test, `F-01` `commands.test`, `F-02` `commands.lint`, `F-03` `commands.smoke`,
 > `F-05` `data.schema_check`. Number yours from `F-04`, then `F-06` onward.
 >
-> Last amended: 2026-11-27 by birth
+> Last amended: 2026-11-30 by D-001
 
 ## How a function is declared
 
@@ -62,8 +62,10 @@ F-04:
 Nothing under `spike/` or `tests/` imports a package outside
 `sys.stdlib_module_names` and the project's own two packages — the one
 property that keeps the Stop gate green in a cloud VM that installs nothing
-(PLAN §0 portability, §2.4, §4; C-02's import rule). On a Python older than
-3.10 the checker cannot judge and says so, exit 0.
+(PLAN §0 portability, §2.4, §4; C-02's import rule). An import inside a `try`
+whose handler catches `ImportError` or `ModuleNotFoundError` is optional and
+passes (D-001). On a Python older than 3.10 the checker cannot judge and says
+so, exit 0.
 
 ```yaml
 F-06:
