@@ -1,5 +1,7 @@
 """CAP-2: count the whitespace-separated words in a file from the command line."""
 
+from __future__ import annotations
+
 import sys
 
 
