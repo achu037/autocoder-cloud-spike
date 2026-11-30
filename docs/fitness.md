@@ -10,7 +10,7 @@
 > test, `F-01` `commands.test`, `F-02` `commands.lint`, `F-03` `commands.smoke`,
 > `F-05` `data.schema_check`. Number yours from `F-04`, then `F-06` onward.
 >
-> Last amended: 2026-11-30 by D-001
+> Last amended: 2026-11-30 by D-003
 
 ## How a function is declared
 
@@ -32,7 +32,8 @@ two levels deep. Fields:
 
 ### F-04 — Module boundaries
 
-Each capability stands alone: a `spike` module imports no sibling and never
+Each capability stands alone: a `spike` module imports nothing under `spike`
+but itself (one rule per module, added as capabilities are — D-003) and never
 `tests`; `tools` imports nothing of the project; `tests` never reaches `tools`;
 no cycle (PLAN §2, each module's `May not:` line). Module names are paths:
 `spike.greet`, `tests.test_greet`, `tools.check_stdlib_only`.
@@ -49,8 +50,12 @@ F-04:
   forbid:
     - "spike -> tests"
     - "spike -> tools"
-    - "spike.greet -> spike.wordcount"
-    - "spike.wordcount -> spike.greet"
+    - "spike.greet -> spike"
+    - "spike.wordcount -> spike"
+    - "spike.reverse -> spike"
+    - "spike.shout -> spike"
+    - "spike.linecount -> spike"
+    - "spike.charcount -> spike"
     - "tests -> tools"
     - "tools -> spike"
     - "tools -> tests"

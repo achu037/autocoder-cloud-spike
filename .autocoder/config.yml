@@ -54,9 +54,9 @@ polling:
   interval_ms: 30000          # how often the supervisor reconciles and dispatches
 
 concurrency:
-  max_sessions: 2             # work sessions in flight at once
+  max_sessions: 3             # work sessions in flight at once (D-003: two cloud work sessions + one local review)
   max_per_contract: 1         # sessions touching the same contract at once
-  uncounted_contracts: []     # contracts the cap and the fan-out rank skip — the
+  uncounted_contracts: ["C-02"]  # contracts the cap and the fan-out rank skip — the
                               # ones every feature declares, e.g. ["C-13"] (D-112)
 
 # A session's output stream is silent while a tool call runs, so a long test
@@ -216,7 +216,7 @@ workspace:
                               # named in the run's digest; 0 = off (D-053)
 
 budget:
-  max_sessions_per_run: 10    # halt condition; --max-sessions overrides per run
+  max_sessions_per_run: 24    # halt condition; --max-sessions overrides per run (D-003: 5 work + retries + 6 reviews + fixes)
   max_dollars_per_run: 0      # halt once priced sessions reach this; 0 = no ceiling (D-033)
   max_dollars_per_feature: 0  # a feature's attempts, fixes and reviews together;
                               # reached -> needs-human. 0 = no ceiling. A session
@@ -422,7 +422,7 @@ lessons:
 # run locally. cloud is read only while always_on.enabled is true — otherwise
 # the run logs one WARN and runs local.
 sessions:
-  backend: local              # local | cloud
+  backend: cloud              # local | cloud — cloud since D-003: the supervisor fires the cloud tasks
 
 # Cloud work sessions (D-104, C-17): what supervisor/cloud_fire.py fires a
 # Claude Code cloud task with. A trigger id per role (from the task's API
@@ -430,7 +430,9 @@ sessions:
 # from the macOS keychain, service keychain_service, account <role>. Nothing
 # reads this section while always_on.enabled is false.
 cloud:
-  triggers: {author: "trig_01D6B8NBdG4trjwGaU84kZiQ", fixer: "", probe: "trig_01QZWE11zVypo4dgUUhpA4oQ", test_author: ""}
+  triggers: {author: "trig_01D6B8NBdG4trjwGaU84kZiQ", fixer: "trig_01D6B8NBdG4trjwGaU84kZiQ", probe: "trig_01QZWE11zVypo4dgUUhpA4oQ", test_author: ""}
+  # fixer = the work task (D-003): its prompt branches on the payload's mode= (fix-ci, fix-review,
+  # resolve-conflict); the token lives in the keychain under account `fixer`, never here
   keychain_service: autocoder-harness-cloud
   endpoint: https://api.anthropic.com/v1/claude_code/routines
   beta_header: experimental-cc-routine-2026-04-01

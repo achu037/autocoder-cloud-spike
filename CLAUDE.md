@@ -2,9 +2,9 @@
 
 A throwaway project for the autocoder-harness cloud spike
 (achu037/autocoder-harness#350). It exists so a Claude Code **cloud** work
-session can run the harness end to end on a repository that is not the
-harness; the code is two trivial capabilities and is beside the point. Deleted
-when the spike is done.
+session — and, since D-003, the supervisor driving several at once — can run
+the harness end to end on a repository that is not the harness; the code is
+six trivial capabilities and is beside the point. Deleted when the spike is done.
 
 ## Build, test, run
 
@@ -17,6 +17,10 @@ python3 tools/check_stdlib_only.py                 # F-06: no import outside the
 python3 tests/test_control_docs.py                 # F-00: the control documents agree with each other
 python3 -m spike.greet <name>                      # CAP-1, once #2 lands
 python3 -m spike.wordcount <file>                  # CAP-2, once #3 lands
+python3 -m spike.reverse <text>                    # CAP-3, once #6 lands
+python3 -m spike.shout <text>                      # CAP-4, once #7 lands
+python3 -m spike.linecount <file>                  # CAP-5, once #8 lands
+python3 -m spike.charcount <file>                  # CAP-6, once #9 lands
 ```
 
 The presubmit is those first four, in that order, as `.autocoder/config.yml`
@@ -31,10 +35,10 @@ The presubmit is those first four, in that order, as `.autocoder/config.yml`
 
 ## Control documents
 
-- `docs/SPEC.md` — frozen birth record · `docs/SCOPE.md` — current scope (CAP-1, CAP-2)
+- `docs/SPEC.md` — frozen birth record · `docs/SCOPE.md` — current scope (CAP-1–CAP-6)
 - `docs/PLAN.md` — architecture, module boundaries, commands · `docs/contracts.md` — C-01, C-02
 - `docs/SYNOPSIS.md` — the invariants every session is given · `docs/fitness.md` — F-04, F-06
-- `docs/decisions/` — decision records, if any are ever filed here
+- `docs/decisions/` — decision records D-001–D-003
 
 ## Harness rules that apply here
 
