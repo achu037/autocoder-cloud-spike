@@ -1,5 +1,7 @@
 """CAP-5: count the lines in a file from the command line (C-02)."""
 
+from __future__ import annotations  # `list[str] | None` must import below Python 3.10
+
 import sys
 
 

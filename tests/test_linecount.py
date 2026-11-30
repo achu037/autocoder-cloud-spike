@@ -17,6 +17,11 @@ class LinecountTests(unittest.TestCase):
         self.assertEqual(count_lines("a\nb\n"), 2)
         self.assertEqual(count_lines(""), 0)
 
+    def test_main_annotations_are_not_evaluated_at_import(self):
+        # PEP 563: `list[str] | None` evaluated at definition time is a
+        # TypeError below Python 3.10, so the module must postpone it.
+        self.assertEqual(main.__annotations__["argv"], "list[str] | None")
+
     def _run(self, argv):
         out, err = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
