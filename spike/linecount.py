@@ -1,0 +1,28 @@
+"""CAP-5: count the lines in a file from the command line (C-02)."""
+
+import sys
+
+
+def count_lines(text: str) -> int:  # C-02
+    """Return the number of lines in `text`, as `str.splitlines` divides it.
+
+    The empty string has no lines, and a trailing line break adds none:
+    "a\\nb\\n" is 2 lines. Pure; accepts any string and cannot fail.
+    """
+    raise NotImplementedError
+
+
+def main(argv: list[str] | None = None) -> int:  # C-02
+    """Print the line count of the file named by the one argument; return the exit code.
+
+    `argv` of None means `sys.argv[1:]`. With a file path, prints
+    `count_lines` of the file's UTF-8 text and a newline to stdout, returns 0.
+    With no argument, prints the usage line to stderr and returns 2; when the
+    file cannot be read, prints the OSError's message to stderr and returns 1.
+    Nothing propagates.
+    """
+    raise NotImplementedError
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
