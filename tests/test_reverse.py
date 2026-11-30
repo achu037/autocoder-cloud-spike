@@ -30,6 +30,11 @@ class ReverseTests(unittest.TestCase):
         self.assertEqual(out.getvalue(), "")
         self.assertEqual(err.getvalue(), "usage: python3 -m spike.reverse <text>\n")
 
+    def test_main_annotations_are_not_evaluated_at_import(self):
+        # PEP 604 `list[str] | None` raises TypeError when evaluated on Python 3.9;
+        # deferred (string) annotations let the module import there too.
+        self.assertEqual(reverse.main.__annotations__["argv"], "list[str] | None")
+
 
 if __name__ == "__main__":
     unittest.main()
