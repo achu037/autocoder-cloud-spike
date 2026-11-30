@@ -9,7 +9,7 @@ def count_chars(text: str) -> int:
     Pure; accepts any string and cannot fail. The empty string has 0
     characters, and a newline counts as one.
     """
-    raise NotImplementedError
+    return len(text)
 
 
 # C-02
@@ -23,7 +23,19 @@ def main(argv: list[str] | None = None) -> int:
     read, prints the `OSError`'s message to stderr and returns 1. Nothing
     propagates.
     """
-    raise NotImplementedError
+    if argv is None:
+        argv = sys.argv[1:]
+    if not argv:
+        print("usage: python3 -m spike.charcount <file>", file=sys.stderr)
+        return 2
+    try:
+        with open(argv[0], encoding="utf-8") as handle:
+            text = handle.read()
+    except OSError as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+    print(count_chars(text))
+    return 0
 
 
 if __name__ == "__main__":
