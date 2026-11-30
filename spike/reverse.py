@@ -1,5 +1,7 @@
 """spike.reverse — print a string reversed (CAP-3)."""
 
+from __future__ import annotations
+
 import sys
 
 
