@@ -58,6 +58,8 @@ concurrency:
   max_per_contract: 1         # sessions touching the same contract at once
   uncounted_contracts: ["C-02"]  # contracts the cap and the fan-out rank skip — the
                               # ones every feature declares, e.g. ["C-13"] (D-112)
+  max_cloud_sessions: 4       # launcher route: cloud sessions count against this cap, max_sessions
+                              # bounds the local ones (reviews) alone (D-122); round 7b ladders 4 → 6 → 8 (#585)
 
 # A session's output stream is silent while a tool call runs, so a long test
 # run looks exactly like a hang. Silence is judged against tool_stall_ms while a
@@ -225,7 +227,7 @@ budget:
                               # planning-stamped `design-debt` features (D-043);
                               # 0.15 is the intended value once debt goes unworked
   # The usage throttle (D-107, #364). Read only while always_on.enabled is true.
-  usage_share: 0              # dispatch only while each window's reading + the
+  usage_share: 0.5            # dispatch only while each window's reading + the
                               # estimate since it + the next session's stays within
                               # this share of the window; 0 = off
   near_limit_share: 0.9       # at this fraction of usage_share on either window,
@@ -433,6 +435,8 @@ cloud:
   triggers: {author: "trig_01D6B8NBdG4trjwGaU84kZiQ", fixer: "trig_01D6B8NBdG4trjwGaU84kZiQ", probe: "trig_01QZWE11zVypo4dgUUhpA4oQ", test_author: ""}
   # fixer = the work task (D-003): its prompt branches on the payload's mode= (fix-ci, fix-review,
   # resolve-conflict); the token lives in the keychain under account `fixer`, never here
+  launcher_triggers: ["trig_01QVvG6vyHqwZA8wzSQWKiRT"]  # the launcher task (D-122, #585): while set, every
+                                # session fires it, keychain account `launcher`; cloud.triggers.<role> are not fired
   keychain_service: autocoder-harness-cloud
   endpoint: https://api.anthropic.com/v1/claude_code/routines
   beta_header: experimental-cc-routine-2026-04-01
