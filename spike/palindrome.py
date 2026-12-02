@@ -11,7 +11,7 @@ def is_palindrome(text: str) -> bool:
     Exact code points: no case folding, no stripping. Pure and total: any
     string is accepted (`""` is a palindrome), nothing is raised.
     """
-    raise NotImplementedError
+    return text == text[::-1]
 
 
 # C-02
@@ -24,7 +24,13 @@ def main(argv: list[str] | None = None) -> int:
     `usage: python3 -m spike.palindrome <text>` to stderr and returns 2.
     Raises nothing.
     """
-    raise NotImplementedError
+    if argv is None:
+        argv = sys.argv[1:]
+    if not argv:
+        print("usage: python3 -m spike.palindrome <text>", file=sys.stderr)
+        return 2
+    print("yes" if is_palindrome(argv[0]) else "no")
+    return 0
 
 
 if __name__ == "__main__":
