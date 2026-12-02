@@ -8,7 +8,7 @@ def count_digits(text: str) -> int:
 
     Pure and total: any string is accepted, nothing is raised.
     """
-    raise NotImplementedError
+    return sum(1 for ch in text if ch.isdigit())
 
 
 # C-02
@@ -20,7 +20,13 @@ def main(argv: list[str] | None = None) -> int:
     returns 0. Without one, prints `usage: python3 -m spike.digits <text>` to
     stderr and returns 2. Nothing propagates.
     """
-    raise NotImplementedError
+    if argv is None:
+        argv = sys.argv[1:]
+    if not argv:
+        print("usage: python3 -m spike.digits <text>", file=sys.stderr)
+        return 2
+    print(count_digits(argv[0]))
+    return 0
 
 
 if __name__ == "__main__":
