@@ -10,10 +10,11 @@
 
 ## What this project is
 
-A throwaway Python package, `spike/`, with six trivial capabilities, built so
-that Claude Code cloud work sessions can run the autocoder-harness end to end —
-by hand for achu037/autocoder-harness#350's twelve verdicts, and under the
-supervisor, several at once, since D-003. The code is beside the point; the
+A throwaway Python package, `spike/`, with thirty-one trivial capabilities, built
+so that Claude Code cloud work sessions can run the autocoder-harness end to end —
+by hand for achu037/autocoder-harness#350's twelve verdicts, under the
+supervisor, several at once, since D-003, and on the launcher route for round 7's
+long job and concurrency ladder since D-005. The code is beside the point; the
 harness's behaviour in the cloud VM is the point.
 
 ## Invariants — never violate
@@ -24,8 +25,8 @@ harness's behaviour in the cloud VM is the point.
 - No token, secret or credential in any file; `cloud.triggers` holds trigger ids only, and the bearer tokens live in the macOS keychain (C-01).
 - Nothing reaches `main` except through a pull request; a session works on `feature/<N>-<slug>` and never pushes to `main`.
 - Issue #1 is the probe's report target: nothing but the probe task comments on it, and nobody edits its body.
-- Tests reach no network, no clock and no subprocess; a CLI is tested by calling `main([...])` under `contextlib.redirect_stdout`/`redirect_stderr`, and every test is named `tests.test_<module>.<Module>Tests.test_<name>` (C-02).
-- Every `main` prints exactly `usage: python3 -m spike.<module> <argument>` on stderr and returns 2 when its argument is missing, 1 with the `OSError` message when a file cannot be read, 0 otherwise (C-02).
+- Tests reach no network, no clock and no subprocess — the one exception is the twelve `SPIKE_LONG=1` slices of `tests/test_heartbeat.py`, which run `heartbeat`'s real `time.sleep` for round 7a (D-005), and no test file writes `sleep(` itself; a CLI is tested by calling `main([...])` under `contextlib.redirect_stdout`/`redirect_stderr`, and every test is named `tests.test_<module>.<Module>Tests.test_<name>` (C-02).
+- Every `main` prints exactly `usage: python3 -m spike.<module> <argument>` on stderr and returns 2 when its argument is missing (for `spike.heartbeat`, missing or not a non-negative integer), 1 with the `OSError` message when a file cannot be read, 0 otherwise (C-02).
 
 ## One-way doors
 

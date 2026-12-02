@@ -15,7 +15,7 @@
 > commands that pin its Shape, run at Stop for every session that declares
 > or touches it).
 >
-> Last amended: 2026-11-30 by D-004
+> Last amended: 2026-12-01 by D-005
 
 ## Status vocabulary
 
@@ -69,7 +69,21 @@ mirrors the registry table.
                                      the keychain holds one token per account: author, fixer, probe)
     concurrency: {max_sessions: 3, max_per_contract: 1, uncounted_contracts: ["C-02"]}
                                      (D-003; harness D-112 — every feature declares C-02, so it is not counted)
-    budget.max_sessions_per_run: 24  (D-003)
+    budget.max_sessions_per_run: 40  (D-005 — a ladder rung is 8 work + 8 reviews before any retry, review fix or re-review;
+                                     24 was D-003's sizing for six features)
+    cloud.launcher_triggers: [<launcher task trigger id>]
+                                     (D-005, harness D-122 — while the list is set every cloud fire goes to the launcher task,
+                                     whose nested `claude -p` runs the stamped tier's model and posts the cost marker;
+                                     cloud.triggers.* stay set and unfired; keychain account `launcher` holds its token)
+    concurrency.max_cloud_sessions: 4
+                                     (D-005, harness D-122 — cloud sessions count against this; max_sessions bounds the local
+                                     reviews alone. Round 7b ladders it 4 → 6 → 8, one supervisor run per rung, by the
+                                     operator's commit on main (harness #585); the last clean rung is written back as the cap)
+    budget.usage_share: 0.5          (D-005 — dispatch only while each usage window's reading plus the seeds is under half)
+    timeouts.session_ms: 7200000     (D-005 — the ceiling on one work session: round 7a's 48-minute verify plus its session)
+    cloud.progress_deadline_ms: 5400000
+                                     (D-005 — a claimed cloud session silent on GitHub this long is abandoned; round 7a's verify
+                                     is silent for 48 minutes, so 90, kept below session_ms)
     commands.test:         tools/py -m unittest discover -s tests -t .
     commands.test_verbose: tools/py -m unittest discover -s tests -t . -v
     commands.format:       tools/py -m compileall -q tests tools spike
@@ -89,9 +103,9 @@ mirrors the registry table.
     names ImportError or ModuleNotFoundError (optional — D-001); exit 0 with one WARN
     line on a Python without sys.stdlib_module_names (< 3.10), since it cannot judge
   ```
-- **Rules:** every command that runs Python runs it through `tools/py`, never bare `python3` — the floor is Python 3.11 (PLAN §5), and a suite run below it is not evidence for any verify step (D-004); no file under these paths holds a token, secret or credential — `cloud.triggers` holds ids only; `always_on.enabled` is `true` from the birth commit until the repository is deleted and no session changes it; the workflow is never edited for a command change — the config is; a feature whose `touches:` names C-01 needs a `[test]` smoke step (harness D-055), and no feature of this project does; the test command is written in three places by design — `commands.test` and `commands.presubmit` here, C-02's `tests:` block, and PLAN §5 — and a change to it edits all three in one planning pass, never one alone; every feature of this project declares C-02, so C-02 is uncounted for the per-contract cap and a contract only some features declare is counted (D-003); `sessions.backend` is `cloud` from D-003 on and is changed only by planning.
+- **Rules:** every command that runs Python runs it through `tools/py`, never bare `python3` — the floor is Python 3.11 (PLAN §5), and a suite run below it is not evidence for any verify step (D-004); no file under these paths holds a token, secret or credential — `cloud.triggers` holds ids only; `always_on.enabled` is `true` from the birth commit until the repository is deleted and no session changes it; the workflow is never edited for a command change — the config is; a feature whose `touches:` names C-01 needs a `[test]` smoke step (harness D-055), and no feature of this project does; the test command is written in three places by design — `commands.test` and `commands.presubmit` here, C-02's `tests:` block, and PLAN §5 — and a change to it edits all three in one planning pass, never one alone; every feature of this project declares C-02, so C-02 is uncounted for the per-contract cap and a contract only some features declare is counted (D-003); `sessions.backend` is `cloud` from D-003 on and is changed only by planning; `concurrency.max_cloud_sessions` is the one key the operator changes between round 7b's runs by a commit on `main` citing harness #585 — never while a supervisor runs, and the final value is a planning edit (D-005).
 - **In code:** `tools/check_stdlib_only.py` and `tools/py` carry `# C-01`
-- **Amended by:** birth; D-001 (checker accepts guarded optional imports; `tests:` pins it); D-003 (backend cloud, fixer trigger, concurrency, budget; `tests:` pins the backend); D-004 (the commands run through `tools/py`, the first Python 3.11+ on PATH; `tests:` pins the floor)
+- **Amended by:** birth; D-001 (checker accepts guarded optional imports; `tests:` pins it); D-003 (backend cloud, fixer trigger, concurrency, budget; `tests:` pins the backend); D-004 (the commands run through `tools/py`, the first Python 3.11+ on PATH; `tests:` pins the floor); D-005 (the launcher route's three keys the operator set at 373f8b2, the long job's two timeouts, the ladder's budget; `tests:` pin the launcher trigger and the timeouts)
 
 ```yaml
 C-01:
@@ -100,6 +114,8 @@ C-01:
     - awk '/^always_on:/{getline; found=($0 ~ /enabled: true/)} END{exit !found}' .autocoder/config.yml
     - awk '/^sessions:/{getline; found=($0 ~ /backend: cloud/)} END{exit !found}' .autocoder/config.yml
     - tools/py -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 11) else 1)'
+    - awk '/^  launcher_triggers: \["trig_/{found=1} END{exit !found}' .autocoder/config.yml
+    - awk '/^  session_ms:/{s=$2} /^  progress_deadline_ms:/{p=$2} END{exit !(s+0 >= 7200000 && p+0 >= 5400000 && p+0 < s+0)}' .autocoder/config.yml
     - tools/py tests/test_control_docs.py
     - tools/py tools/check_stdlib_only.py
   status: settled
@@ -116,14 +132,21 @@ C-01:
                                import system binds on the package (spike.greet after `import spike.greet`)
                                is not code here (D-002)
   spike/<module>.py            one per capability — greet.py (CAP-1), wordcount.py (CAP-2), reverse.py (CAP-3),
-                               shout.py (CAP-4), linecount.py (CAP-5), charcount.py (CAP-6) (D-003)
-    <fn>(…) -> …               the pure function, as PLAN §2.1 signs it
+                               shout.py (CAP-4), linecount.py (CAP-5), charcount.py (CAP-6) (D-003);
+                               heartbeat.py (CAP-7) and the twenty-four of CAP-8–CAP-31 — whisper, titlecase, swapcase, vowels, palindrome, initials, rot13, sortwords, snake, kebab, digits, dedupe, longest, alternate, wrap, squeeze, uniquechars
+                               take <text>; bytecount, blanklines, firstline, lastline, longestline, sha256, trimlines take <file> (D-005; PLAN §2.1's table signs each)
+    <fn>(…) -> …               the pure function, as PLAN §2.1 signs it — spike.heartbeat.heartbeat(seconds, sleep=time.sleep)
+                               is pure given its `sleep`, and sleeps for real by default (D-005)
     main(argv: list[str] | None = None) -> int
                                argv None → sys.argv[1:]; prints the result; 0 on success,
-                               2 with one usage line on stderr when the argument is missing,
+                               2 with one usage line on stderr when the argument is missing (for heartbeat: missing,
+                               or not a non-negative integer — D-005),
                                1 with the OSError message on stderr when a file cannot be read
     usage line                 exactly `usage: python3 -m spike.<module> <argument>` on stderr — `<name>` for greet,
-                               `<text>` for reverse and shout, `<file>` for wordcount, linecount and charcount
+                               `<text>` for reverse, shout and D-005's text capabilities, `<file>` for wordcount, linecount,
+                               charcount and D-005's file capabilities, `<seconds>` for heartbeat
+    main's output              the function's return printed with a newline — a str as is, an int as digits, a bool as
+                               `yes`/`no` (palindrome), a list one element per line (heartbeat) (D-005)
     if __name__ == "__main__": raise SystemExit(main())
   tests/__init__.py            empty; created at birth
   tests/test_package.py        the package test — PackageTests.test_spike_package_defines_nothing_public:
@@ -132,15 +155,18 @@ C-01:
   tests/test_<module>.py       one per capability; `class <Module>Tests(unittest.TestCase)`;
                                methods test_*; CLI tested by calling main([...]) under
                                contextlib.redirect_stdout / redirect_stderr, never a subprocess
+    long slice                 a test method decorated @unittest.skipUnless(os.environ.get("SPIKE_LONG") == "1", …) is a
+                               wall-clock slice, run only by its issue's verify steps; only tests/test_heartbeat.py has
+                               them — test_long_slice_01 … test_long_slice_12, heartbeat(240) each, 48 minutes together (D-005)
   test id                      tests.test_<module>.<Module>Tests.test_<name> — what
                                `python3 -m unittest <id>` runs and what `-v` prints on 3.11+
   imports                      standard library, and spike.<own module> from its test; nothing else —
                                except an import inside try … except ImportError / ModuleNotFoundError,
                                which is optional and allowed because the file runs without it (D-001)
   ```
-- **Rules:** a capability's module imports no sibling module of `spike` and never `tests`; a capability's test module imports exactly one `spike` module — its own — and `tests/test_package.py` imports the package alone; no test reads or edits the `spike` package's namespace (`dir(spike)`, `del spike.<module>`) — what `spike/__init__.py` defines is read from the file (D-002); no module reaches the network, the clock or the filesystem except a file-reading `main` — `spike.wordcount.main`, `spike.linecount.main`, `spike.charcount.main` — reading the file it is given, and its test writing a `tempfile` (D-003, D-004); no manifest (`requirements*.txt`, `pyproject.toml`, `setup.cfg`) is ever added — a dependency is out of scope, not a decision; an import outside the standard library is allowed only inside a `try` whose handler names `ImportError` or `ModuleNotFoundError`, and the file must behave correctly when it is absent (D-001).
+- **Rules:** a capability's module imports no sibling module of `spike` and never `tests`; a capability's test module imports exactly one `spike` module — its own — and `tests/test_package.py` imports the package alone; no test reads or edits the `spike` package's namespace (`dir(spike)`, `del spike.<module>`) — what `spike/__init__.py` defines is read from the file (D-002); no module reaches the network, the clock or the filesystem except a file-reading `main` — `spike.wordcount.main`, `spike.linecount.main`, `spike.charcount.main` — reading the file it is given, and its test writing a `tempfile` (D-003, D-004), and `spike.heartbeat`, whose `heartbeat` calls its `sleep` argument — `time.sleep` by default — and whose twelve `SPIKE_LONG`-gated slices run that default while every other test of it injects a recorder; no test file anywhere writes the token `sleep(` (D-005); no manifest (`requirements*.txt`, `pyproject.toml`, `setup.cfg`) is ever added — a dependency is out of scope, not a decision; an import outside the standard library is allowed only inside a `try` whose handler names `ImportError` or `ModuleNotFoundError`, and the file must behave correctly when it is absent (D-001).
 - **In code:** `spike/__init__.py` carries `# C-02`
-- **Amended by:** birth; D-001 (optional-import exemption); D-002 (test_package reads the file, not the namespace); D-003 (four more modules — additive; the existing `tests:` run the suite, so no `tests:` change); D-004 (Rules name the three file-reading `main`s; `tests:` run through `tools/py`; SPEC Q1 closed)
+- **Amended by:** birth; D-001 (optional-import exemption); D-002 (test_package reads the file, not the namespace); D-003 (four more modules — additive; the existing `tests:` run the suite, so no `tests:` change); D-004 (Rules name the three file-reading `main`s; `tests:` run through `tools/py`; SPEC Q1 closed); D-005 (twenty-five more modules — additive, D-003's precedent; heartbeat's injectable sleep and the `SPIKE_LONG` slices; `tests:` pin that no test file sleeps)
 
 ```yaml
 C-02:
@@ -148,6 +174,7 @@ C-02:
   tests:
     - tools/py -m unittest discover -s tests -t . -v
     - tools/py tools/check_stdlib_only.py
+    - sh -c 'grep -rqE "(^|[^[:alnum:]_])sleep\(" tests; test $? -eq 1'
   status: settled
 ```
 

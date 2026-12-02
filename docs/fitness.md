@@ -10,7 +10,7 @@
 > test, `F-01` `commands.test`, `F-02` `commands.lint`, `F-03` `commands.smoke`,
 > `F-05` `data.schema_check`. Number yours from `F-04`, then `F-06` onward.
 >
-> Last amended: 2026-11-30 by D-004
+> Last amended: 2026-12-01 by D-005
 
 ## How a function is declared
 
@@ -33,7 +33,7 @@ two levels deep. Fields:
 ### F-04 — Module boundaries
 
 Each capability stands alone: a `spike` module imports nothing under `spike`
-but itself (one rule per module, added as capabilities are — D-003) and never
+but itself (one rule per module, added as capabilities are — D-003, D-005) and never
 `tests`; `tools` imports nothing of the project; `tests` never reaches `tools`;
 no cycle (PLAN §2, each module's `May not:` line). Module names are paths:
 `spike.greet`, `tests.test_greet`, `tools.check_stdlib_only`.
@@ -56,6 +56,31 @@ F-04:
     - "spike.shout -> spike"
     - "spike.linecount -> spike"
     - "spike.charcount -> spike"
+    - "spike.heartbeat -> spike"
+    - "spike.whisper -> spike"
+    - "spike.titlecase -> spike"
+    - "spike.swapcase -> spike"
+    - "spike.vowels -> spike"
+    - "spike.palindrome -> spike"
+    - "spike.initials -> spike"
+    - "spike.rot13 -> spike"
+    - "spike.sortwords -> spike"
+    - "spike.snake -> spike"
+    - "spike.kebab -> spike"
+    - "spike.digits -> spike"
+    - "spike.dedupe -> spike"
+    - "spike.longest -> spike"
+    - "spike.alternate -> spike"
+    - "spike.bytecount -> spike"
+    - "spike.blanklines -> spike"
+    - "spike.firstline -> spike"
+    - "spike.lastline -> spike"
+    - "spike.longestline -> spike"
+    - "spike.sha256 -> spike"
+    - "spike.trimlines -> spike"
+    - "spike.wrap -> spike"
+    - "spike.squeeze -> spike"
+    - "spike.uniquechars -> spike"
     - "tests -> tools"
     - "tools -> spike"
     - "tools -> tests"

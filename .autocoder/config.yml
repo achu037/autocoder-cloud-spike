@@ -68,7 +68,8 @@ concurrency:
 timeouts:
   stall_ms: 300000            # silence between tool calls -> presumed hung
   tool_stall_ms: 660000       # silence inside a tool call; 0 = no limit there
-  session_ms: 3600000         # hard ceiling on one work session
+  session_ms: 7200000         # hard ceiling on one work session (D-005: round 7a's 48-minute verify
+                              # plus the rest of its session; a short feature is not hurt by a long ceiling)
   limit_pause_ms: 21600000    # longest wait for a usage limit to reset; 0 = halt instead
   spike_ms: 1800000           # a `spike`'s box, all its sessions together (D-056, D-061)
 
@@ -218,7 +219,8 @@ workspace:
                               # named in the run's digest; 0 = off (D-053)
 
 budget:
-  max_sessions_per_run: 24    # halt condition; --max-sessions overrides per run (D-003: 5 work + retries + 6 reviews + fixes)
+  max_sessions_per_run: 40    # halt condition; --max-sessions overrides per run (D-005: a ladder rung is 8 work + 8 reviews
+                              # before any retry, review fix or re-review; 24 was D-003's six-feature sizing)
   max_dollars_per_run: 0      # halt once priced sessions reach this; 0 = no ceiling (D-033)
   max_dollars_per_feature: 0  # a feature's attempts, fixes and reviews together;
                               # reached -> needs-human. 0 = no ceiling. A session
@@ -441,8 +443,9 @@ cloud:
   endpoint: https://api.anthropic.com/v1/claude_code/routines
   beta_header: experimental-cc-routine-2026-04-01
   claim_window_ms: 600000       # no autocoder:claim this long after a fire → failed start (D-105)
-  progress_deadline_ms: 2700000 # claimed, then no new session comment or branch commit
+  progress_deadline_ms: 5400000 # claimed, then no new session comment or branch commit
                                 # this long → abandoned as stalled; keep below timeouts.session_ms
+                                # (D-005: 90 min — round 7a's verify is silent on GitHub for 48)
 
 # The resident supervisor (D-106). Read only while always_on.enabled is true.
 # resident: true — "queue empty" no longer ends the run: it idles, polling

@@ -4,7 +4,7 @@ A throwaway project for the autocoder-harness cloud spike
 (achu037/autocoder-harness#350). It exists so a Claude Code **cloud** work
 session — and, since D-003, the supervisor driving several at once — can run
 the harness end to end on a repository that is not the harness; the code is
-six trivial capabilities and is beside the point. Deleted when the spike is done.
+thirty-one trivial capabilities and is beside the point. Deleted when the spike is done.
 
 ## Build, test, run
 
@@ -22,6 +22,8 @@ python3 -m spike.reverse <text>                    # CAP-3, once #6 lands
 python3 -m spike.shout <text>                      # CAP-4, once #7 lands
 python3 -m spike.linecount <file>                  # CAP-5, once #8 lands
 python3 -m spike.charcount <file>                  # CAP-6, once #9 lands
+python3 -m spike.heartbeat <seconds>               # CAP-7 (D-005); CAP-8–CAP-31 are `python3 -m spike.<module> <text|file>`, PLAN §2.1's table
+SPIKE_LONG=1 tools/py -m unittest tests.test_heartbeat -v   # the 48-minute long job — only CAP-7's verify steps run it
 ```
 
 The presubmit is those first four, in that order, as `.autocoder/config.yml`
@@ -36,10 +38,10 @@ The presubmit is those first four, in that order, as `.autocoder/config.yml`
 
 ## Control documents
 
-- `docs/SPEC.md` — frozen birth record · `docs/SCOPE.md` — current scope (CAP-1–CAP-6)
+- `docs/SPEC.md` — frozen birth record · `docs/SCOPE.md` — current scope (CAP-1–CAP-31)
 - `docs/PLAN.md` — architecture, module boundaries, commands · `docs/contracts.md` — C-01, C-02
 - `docs/SYNOPSIS.md` — the invariants every session is given · `docs/fitness.md` — F-04, F-06
-- `docs/decisions/` — decision records D-001–D-004
+- `docs/decisions/` — decision records D-001–D-005
 
 ## Harness rules that apply here
 
