@@ -10,7 +10,7 @@ def trim_lines(text: str) -> str:  # C-02
 
     Pure; accepts any string and cannot fail.
     """
-    raise NotImplementedError
+    return "\n".join(line.rstrip() for line in text.splitlines())
 
 
 def main(argv: list[str] | None = None) -> int:  # C-02
@@ -22,7 +22,19 @@ def main(argv: list[str] | None = None) -> int:  # C-02
     file cannot be read, prints the OSError's message to stderr and returns 1.
     Nothing propagates.
     """
-    raise NotImplementedError
+    if argv is None:
+        argv = sys.argv[1:]
+    if not argv:
+        print("usage: python3 -m spike.trimlines <file>", file=sys.stderr)
+        return 2
+    try:
+        with open(argv[0], encoding="utf-8") as handle:
+            text = handle.read()
+    except OSError as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+    print(trim_lines(text))
+    return 0
 
 
 if __name__ == "__main__":
