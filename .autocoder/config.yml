@@ -58,7 +58,7 @@ concurrency:
   max_per_contract: 1         # sessions touching the same contract at once
   uncounted_contracts: ["C-02"]  # contracts the cap and the fan-out rank skip — the
                               # ones every feature declares, e.g. ["C-13"] (D-112)
-  max_cloud_sessions: 4       # launcher route: cloud sessions count against this cap, max_sessions
+  max_cloud_sessions: 6       # launcher route: cloud sessions count against this cap, max_sessions
                               # bounds the local ones (reviews) alone (D-122); round 7b ladders 4 → 6 → 8 (#585)
 
 # A session's output stream is silent while a tool call runs, so a long test
