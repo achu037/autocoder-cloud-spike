@@ -10,7 +10,7 @@ def longest_line(text: str) -> str:  # C-02
 
     `""` when there are no lines. Pure; accepts any string and cannot fail.
     """
-    raise NotImplementedError
+    return max(text.splitlines(), key=len, default="")
 
 
 def main(argv: list[str] | None = None) -> int:  # C-02
