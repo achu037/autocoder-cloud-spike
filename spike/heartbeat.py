@@ -12,7 +12,11 @@ def heartbeat(seconds: int, sleep: Callable[[float], None] = time.sleep) -> list
     the default is the real `time.sleep`. A count of 0 or less is `[]`, and
     `sleep` is then never called. Pure given `sleep`; nothing is raised.
     """
-    raise NotImplementedError
+    lines = []
+    for beat in range(1, seconds + 1):
+        sleep(1.0)
+        lines.append(f"beat {beat}")
+    return lines
 
 
 # C-02
@@ -26,7 +30,18 @@ def main(argv: list[str] | None = None) -> int:
     `usage: python3 -m spike.heartbeat <seconds>` to stderr and returns 2.
     Nothing propagates.
     """
-    raise NotImplementedError
+    if argv is None:
+        argv = sys.argv[1:]
+    try:
+        seconds = int(argv[0]) if argv else -1
+    except ValueError:
+        seconds = -1
+    if seconds < 0:
+        print("usage: python3 -m spike.heartbeat <seconds>", file=sys.stderr)
+        return 2
+    for line in heartbeat(seconds):
+        print(line)
+    return 0
 
 
 if __name__ == "__main__":
