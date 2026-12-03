@@ -5,7 +5,7 @@
 > a planning amendment that moves a capability in or out names the record
 > here. The plan-reviewer cites this file, not the spec, when it judges scope.
 >
-> Last amended: 2026-12-01 by D-005
+> Last amended: 2026-12-02 by D-006
 
 ## In scope
 
@@ -42,11 +42,13 @@
 | CAP-29 | `spike.wrap`: `wrap(text)` returns `"\n".join(textwrap.wrap(text, 20))`; `python3 -m spike.wrap <text>` prints it; a unittest the suite prints by id covers both | D-005 |
 | CAP-30 | `spike.squeeze`: `squeeze_spaces(text)` returns `" ".join(text.split())`; `python3 -m spike.squeeze <text>` prints it; a unittest the suite prints by id covers both | D-005 |
 | CAP-31 | `spike.uniquechars`: `count_unique_chars(text)` returns `len(set(text))`; `python3 -m spike.uniquechars <text>` prints the count; a unittest the suite prints by id covers both | D-005 |
+| CAP-32 | `spike.lastword`: `last_word(text)` returns the last whitespace-separated word of `text`; `""` when there are none; `python3 -m spike.lastword <text>` prints it; a unittest the suite prints by id covers both | D-006 |
+| CAP-33 | `spike.capitalize`: `capitalize(text)` returns `text.capitalize()`; `python3 -m spike.capitalize <text>` prints it; a unittest the suite prints by id covers both | D-006 |
 
 ## Out of scope
 
 - Any third-party Python package, runtime or dev dependency — the cloud environment installs nothing for this project · since birth
-- Any feature beyond CAP-1–CAP-31 — the spike measures the harness, not the project · since birth; widened by D-003, D-005
+- Any feature beyond CAP-1–CAP-33 — the spike measures the harness, not the project · since birth; widened by D-003, D-005, D-006
 - Branch protection, the GitHub App, the cloud environment, tasks and tokens — operator steps in #350, outside this repository · since birth
 - Any plugin code — cloned from the private achu037/autocoder-harness by the environment, never vendored · since birth
 - Keeping anything built here — deleted or archived when #350 closes · since birth
@@ -55,3 +57,4 @@
 
 - D-003 — CAP-3, CAP-4, CAP-5, CAP-6 added: four more capabilities in C-02's shape, so a supervisor run has independent work to dispatch side by side. "Running the supervisor against this repository" leaves the out-of-scope list: the spike's second purpose is a watched `/autocoder-harness:run` on the cloud backend. "Any feature beyond CAP-1 and CAP-2" re-described as beyond CAP-1–CAP-6. No capability moved out.
 - D-005 — CAP-7–CAP-31 added, all in C-02's shape, for round 7 of achu037/autocoder-harness#350 on the launcher route (harness #585): CAP-7 `spike.heartbeat` is the one feature whose verify steps run 48 minutes, so the launcher's nested job runs that long (7a); CAP-8–CAP-31 are three rungs of eight independent features for the concurrency ladder `max_cloud_sessions` 4 → 6 → 8 (7b), each rung released by closing one operator gate issue. "Any feature beyond CAP-1–CAP-6" re-described as beyond CAP-1–CAP-31. No capability moved out.
+- D-006 — CAP-32, CAP-33 added, both in C-02's shape, for round 8 of achu037/autocoder-harness#350: two unblocked light features (#74, #75) so one supervisor run fires two cloud sessions on the launcher route and harness D-127's pricing of the cost marker can be read. "Any feature beyond CAP-1–CAP-31" re-described as beyond CAP-1–CAP-33. No capability moved out.

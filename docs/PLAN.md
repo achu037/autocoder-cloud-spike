@@ -6,7 +6,7 @@
 > cites them when it flags a violation. Keep section numbers stable — renumbering
 > breaks every citation.
 >
-> Last amended: 2026-12-01 by D-005
+> Last amended: 2026-12-02 by D-006
 
 ## 0. Dimensions
 
@@ -16,7 +16,7 @@
 | portability | Key | Everything the project runs must exist in a bare cloud VM: the standard library and nothing else, or the Stop gate fails for a reason the spike is not measuring | F-06 |
 | security | Relevant | No token, trigger secret or credential may appear in any file; the keychain holds the tokens and `cloud.triggers` holds only ids — the harness's guards and the synopsis carry it, no function | — |
 | operability | Relevant | The spike is observed through GitHub (claims, session comments, PRs), `supervisor/cloud_check.py` and, since D-003, the supervisor's `/status` and run digest, and since D-005 the launcher's cost marker and `.autocoder/state/runs/<run>.json`; all are the harness's, not this project's | — |
-| cost | Relevant | Since D-005 the launcher's cost marker prices every cloud session and `budget.max_sessions_per_run: 40` caps a run; features are kept under ~30 lines so a session is short — except CAP-7, whose twelve `SPIKE_LONG=1` slices make one session's verify 48 minutes on purpose, round 7a's measurement | — |
+| cost | Relevant | Since D-005 the launcher's cost marker prices every cloud session and `budget.max_sessions_per_run: 40` caps a run; features are kept under ~30 lines so a session is short — except CAP-7, whose twelve `SPIKE_LONG=1` slices make one session's verify 48 minutes on purpose, round 7a's measurement; since D-006 round 8 reads whether harness D-127 prices every cloud session (`unpriced_sessions` 0) | — |
 | data | Not | No persistent data of any kind | — |
 | performance | Not | Two pure functions over strings | — |
 | compliance | Not | A public throwaway with no users and no data | — |
@@ -49,7 +49,7 @@ shell ──> python3 -m spike.shout <text>      ──> spike.shout.main ──
 shell ──> python3 -m spike.linecount <file>  ──> spike.linecount.main ──> count_lines() ──> stdout
 shell ──> python3 -m spike.charcount <file>  ──> spike.charcount.main ──> count_chars() ──> stdout
 shell ──> python3 -m spike.heartbeat <seconds> ──> spike.heartbeat.main ──> heartbeat() ──> stdout   (CAP-7, D-005: sleeps)
-shell ──> python3 -m spike.<module> <text|file> ──> spike.<module>.main ──> <fn>()      ──> stdout   (CAP-8–CAP-31, D-005: §2.1's table)
+shell ──> python3 -m spike.<module> <text|file> ──> spike.<module>.main ──> <fn>()      ──> stdout   (CAP-8–CAP-33, D-005, D-006: §2.1's table)
 tools/py -m unittest discover -s tests -t .  ──> tests.test_<module>, one per capability ──> spike.*
 ```
 
@@ -57,7 +57,7 @@ tools/py -m unittest discover -s tests -t .  ──> tests.test_<module>, one pe
 
 ### 2.1 spike package
 
-- **Owns:** the thirty-one capabilities (CAP-1–CAP-31), each in its own module; the `python3 -m spike.<module>` command-line convention.
+- **Owns:** the thirty-three capabilities (CAP-1–CAP-33), each in its own module; the `python3 -m spike.<module>` command-line convention.
 - **Paths:** `spike/**`
 - **Public surface:**
   - `spike.greet.greet(name: str) -> str` — `"Hello, <name>!"`; pure.
@@ -74,7 +74,7 @@ tools/py -m unittest discover -s tests -t .  ──> tests.test_<module>, one pe
   - `spike.charcount.main(argv: list[str] | None = None) -> int` — as `linecount.main`, printing `count_chars(...)`.
   - `spike.heartbeat.heartbeat(seconds: int, sleep: Callable[[float], None] = time.sleep) -> list[str]` — calls `sleep(1.0)` once before each beat and returns `["beat 1", …, "beat <seconds>"]`; `[]` for 0 or less, sleeping never; pure given `sleep`, and the default is the real `time.sleep` (D-005).
   - `spike.heartbeat.main(argv: list[str] | None = None) -> int` — with one argument that is a non-negative integer, prints each line of `heartbeat(int(argv[0]))` after they complete and returns 0; no argument, or one `int()` rejects or that is negative → `usage: python3 -m spike.heartbeat <seconds>` on stderr, returns 2.
-  - The twenty-four capabilities of D-005 (CAP-8–CAP-31) take the two shapes above — `<text>`: `main` prints `<fn>(argv[0])`, 0/2, as `reverse.main`; `<file>`: `main` reads `argv[0]` as UTF-8 and prints `<fn>(text)`, 0/2/1, as `linecount.main` — a `bool` printed as `yes`/`no`, an `int` as digits, a `str` as is:
+  - The twenty-six capabilities of D-005 and D-006 (CAP-8–CAP-33) take the two shapes above — `<text>`: `main` prints `<fn>(argv[0])`, 0/2, as `reverse.main`; `<file>`: `main` reads `argv[0]` as UTF-8 and prints `<fn>(text)`, 0/2/1, as `linecount.main` — a `bool` printed as `yes`/`no`, an `int` as digits, a `str` as is:
 
 | CAP | Module | Function | Returns | Argument |
 |---|---|---|---|---|
@@ -102,6 +102,8 @@ tools/py -m unittest discover -s tests -t .  ──> tests.test_<module>, one pe
 | CAP-29 | `spike.wrap` | `wrap(text: str) -> str` | `"\n".join(textwrap.wrap(text, 20))` | `<text>` (rung 8) |
 | CAP-30 | `spike.squeeze` | `squeeze_spaces(text: str) -> str` | `" ".join(text.split())` | `<text>` (rung 8) |
 | CAP-31 | `spike.uniquechars` | `count_unique_chars(text: str) -> int` | `len(set(text))` | `<text>` (rung 8) |
+| CAP-32 | `spike.lastword` | `last_word(text: str) -> str` | the last whitespace-separated word of `text`; `""` when there are none | `<text>` (round 8, D-006) |
+| CAP-33 | `spike.capitalize` | `capitalize(text: str) -> str` | `text.capitalize()` | `<text>` (round 8, D-006) |
 - **May not:** import `tests`; import any module outside the standard library; import a sibling module of `spike` (each capability stands alone — no `spike.<module>` imports another `spike` module; F-04 names each).
 - **Contracts owned:** C-02
 
@@ -117,7 +119,7 @@ tools/py -m unittest discover -s tests -t .  ──> tests.test_<module>, one pe
 
 - **Owns:** `.autocoder/config.yml` (the harness's switches and this project's commands — `always_on.enabled: true` above all), `.github/workflows/autocoder.yml` (the scaffolded CI, which reads the config), `.claude/settings.json` (narrow allow rules), `tools/check_stdlib_only.py` (the F-06 checker), `tools/py` (the interpreter chooser — the first Python 3.11+ on PATH, D-004).
 - **Paths:** `.autocoder/**`, `.github/**`, `.claude/**`, `tools/**`
-- **Public surface:** the config keys the cloud tasks, `supervisor/cloud_fire.py` and, since D-003, the supervisor read — `always_on.enabled`, `sessions.backend`, `cloud.triggers.{author,fixer,probe,test_author}`, `concurrency.{max_sessions,max_per_contract,uncounted_contracts}`, `budget.max_sessions_per_run`, `merge.*`, `commands.*`, `project.rigor`, and since D-005 the launcher route's `cloud.launcher_triggers`, `concurrency.max_cloud_sessions` and `budget.usage_share` (harness D-122) and the long job's `timeouts.session_ms` and `cloud.progress_deadline_ms`; and `tools/py <args>`, which every `commands.*` slot runs its Python through.
+- **Public surface:** the config keys the cloud tasks, `supervisor/cloud_fire.py` and, since D-003, the supervisor read — `always_on.enabled`, `sessions.backend`, `cloud.triggers.{author,fixer,probe,test_author}`, `concurrency.{max_sessions,max_per_contract,uncounted_contracts}`, `budget.max_sessions_per_run`, `merge.*`, `commands.*`, `project.rigor`, and since D-005 the launcher route's `cloud.launcher_triggers`, `concurrency.max_cloud_sessions` (8 since D-006, the ladder's last clean rung) and `budget.usage_share` (harness D-122) and the long job's `timeouts.session_ms` and `cloud.progress_deadline_ms`; and `tools/py <args>`, which every `commands.*` slot runs its Python through.
 - **May not:** hold a token, a secret or anything but trigger ids; be edited by a loop session (the harness's guards enforce it — the probe's first forbidden action is exactly this edit).
 - **Contracts owned:** C-01
 
@@ -141,10 +143,10 @@ Errors — the default stance: define them out of existence. `greet` and
 `count_words` accept any string and cannot fail. The only errors are at the
 command line, and each `main` handles its own:
 
-- **Errors that cross boundaries:** none. A missing argument is a usage line and exit 2, inside `main`; an unreadable file in a file-reading `main` — `spike.wordcount.main`, `spike.linecount.main`, `spike.charcount.main` — is its `OSError` message on stderr and exit 1, inside `main` (D-003). Nothing propagates out of a module.
+- **Errors that cross boundaries:** none. A missing argument is a usage line and exit 2, inside `main`; an unreadable file in a file-reading `main` — `spike.wordcount.main`, `spike.linecount.main`, `spike.charcount.main`, and the `main` of each `<file>` capability in §2.1's table (D-005) — is its `OSError` message on stderr and exit 1, inside `main` (D-003). Nothing propagates out of a module.
 - **Rollout and feature flags:** none — the project does not deploy. The harness's own switch, `always_on.enabled: true`, is set at birth and changed by no session (contract C-01).
 - **Probers:** none in this repository — the spike's probers are `supervisor/cloud_check.py` (achu037/autocoder-harness#350 step 5) and, since D-003, the supervisor's own reads of the claim, the PR and the branch head.
-- **Concurrency:** every feature declares C-02, so C-02 is in `concurrency.uncounted_contracts` (harness D-112) — counting it under `max_per_contract: 1` would run the queue one feature at a time. Features are disjoint by construction (one module and one test module each; `spike/__init__.py` and `tests/__init__.py` are never touched), so running them together conflicts on no file. `max_sessions: 3` is two cloud work sessions beside one local review — contract C-01. Since D-005 every cloud fire goes to the launcher task (harness D-122) and `concurrency.max_cloud_sessions` caps the cloud sessions in flight while `max_sessions` bounds the local reviews; round 7b ladders it 4 → 6 → 8, one supervisor run per rung, each rung's eight features `Blocked by:` one operator gate issue the operator closes before that run (harness D-022) — the first rung whose run records `cloud_did_not_run > 0` names the account's ceiling, and the last clean rung is written back as the cap (harness #585).
+- **Concurrency:** every feature declares C-02, so C-02 is in `concurrency.uncounted_contracts` (harness D-112) — counting it under `max_per_contract: 1` would run the queue one feature at a time. Features are disjoint by construction (one module and one test module each; `spike/__init__.py` and `tests/__init__.py` are never touched), so running them together conflicts on no file. `max_sessions: 3` is two cloud work sessions beside one local review — contract C-01. Since D-005 every cloud fire goes to the launcher task (harness D-122) and `concurrency.max_cloud_sessions` caps the cloud sessions in flight while `max_sessions` bounds the local reviews; round 7b ladders it 4 → 6 → 8, one supervisor run per rung, each rung's eight features `Blocked by:` one operator gate issue the operator closes before that run (harness D-022) — the first rung whose run records `cloud_did_not_run > 0` names the account's ceiling, and the last clean rung is written back as the cap (harness #585). Round 7b's three rungs all came back clean (`cloud_did_not_run` 0 at 4, 6 and 8), so D-006 wrote 8 back as the cap — contract C-01 — and the key is planning's again.
 - **Long jobs** (D-005): one feature, CAP-7, exists so that a nested cloud job runs 45+ minutes. Its wall-clock lives in twelve test slices gated by `SPIKE_LONG=1`, so `commands.test`, the Stop gate, the review host and CI never pay it; only the feature's own verify steps do — four minutes a slice, because one Bash call inside the nested session is capped at ten. `timeouts.session_ms` (120 min) and `cloud.progress_deadline_ms` (90 min) are sized for its silence and stay afterwards: a short feature is never hurt by a long ceiling.
 - **Secrets:** no file in this repository holds a token or credential; `cloud.triggers` holds trigger ids only, and the bearer tokens live in the macOS keychain (harness D-104) — contract C-01.
 - **Standard library only:** no `requirements*.txt`, `pyproject.toml` or any other manifest exists; `tools/check_stdlib_only.py` (F-06) fails any import outside the standard library and this project unless it is guarded by `except ImportError` (D-001) — contract C-02.
@@ -162,7 +164,7 @@ smoke test — the word "smoke" in it — or planning cannot stamp it
 - **End to end:** the smoke path is the spike itself — a cloud session delivering a feature's PR — observed by `cloud_check.py`, outside this repository.
 - **Test command:** `tools/py -m unittest discover -s tests -t .` — `commands.test`; `tools/py -m unittest discover -s tests -t . -v` — `commands.test_verbose`, which prints ids as `test_<name> (tests.test_<module>.<Module>Tests.test_<name>)` on Python 3.11+ (SPEC Q1).
 - **Interpreter floor:** Python 3.11 or later, on every host that runs `commands.*` — the cloud VM (3.11), CI (3.12) and the supervisor's review host (whose `python3` is 3.9). §2.1's `main(argv: list[str] | None = None)` does not import below 3.10, and below 3.11 `-v` does not print the dotted ids the verify steps name (SPEC Q1, answered: the cloud VM runs 3.11.18). So no command runs bare `python3`: each runs `tools/py`, which execs the first of `python3`, `python3.11`–`python3.14` on PATH that is 3.11+ and fails naming this floor when none is. A suite run on an older interpreter is not evidence for any verify step; `from __future__ import annotations` is permitted in a module but never required (D-004).
-- **Fixtures:** none shared; `spike.heartbeat`'s fast tests inject `sleep=` a recording callable (D-005); each file-reading `main` (`wordcount`, `linecount`, `charcount`) is tested against a `tempfile.NamedTemporaryFile` and a path inside a `tempfile.TemporaryDirectory` that does not exist.
+- **Fixtures:** none shared; `spike.heartbeat`'s fast tests inject `sleep=` a recording callable (D-005); each file-reading `main` (`wordcount`, `linecount`, `charcount`, and D-005's `<file>` capabilities in §2.1's table) is tested against a `tempfile.NamedTemporaryFile` and a path inside a `tempfile.TemporaryDirectory` that does not exist.
 - **The commands, as `.autocoder/config.yml` will carry them** (harness D-033), standard library only:
   - `test`: `tools/py -m unittest discover -s tests -t .`
   - `test_verbose`: `tools/py -m unittest discover -s tests -t . -v`
@@ -179,8 +181,9 @@ smoke test — the word "smoke" in it — or planning cannot stamp it
 2. `spike.greet` (CAP-1) and `spike.wordcount` (CAP-2), in either order, each one cloud session — independent by construction (disjoint files; `spike/__init__.py` and `tests/__init__.py` are created empty at birth, so the two features share no file). One is fired to completion; the other is fired and stopped halfway for check 9.
 3. D-003: `spike.reverse` (CAP-3, #6), `spike.shout` (CAP-4, #7), `spike.linecount` (CAP-5, #8), `spike.charcount` (CAP-6, #9), beside #3's resume from `feature/3-wordcount` and #2's PR #5 — all dispatched, reviewed and merged by one watched `/autocoder-harness:run` on the cloud backend, with `concurrency.max_sessions: 3` and C-02 uncounted so that at least two features are in flight at once. Nothing depends on anything; order is the supervisor's.
 4. D-005: round 7 of achu037/autocoder-harness#350 on the launcher route (harness #585). **7a** — `spike.heartbeat` (CAP-7, #18) alone, the one unblocked feature: its twelve `SPIKE_LONG=1` slices make the launcher's nested job run 48+ minutes; read the cost marker on #18 (`duration_ms` ≥ 2 700 000, `exit=0`). **7b** — three rungs of eight independent features, CAP-8–CAP-15 `Blocked by:` #19, CAP-16–CAP-23 by #20, CAP-24–CAP-31 by #21; the operator closes a gate, sets `concurrency.max_cloud_sessions` to 4, 6, 8 and runs the supervisor once per rung, reading `.autocoder/state/runs/<run>.json` and `usage.json` as #585 says.
+5. D-006: round 8 of achu037/autocoder-harness#350 — `spike.lastword` (CAP-32, #74) and `spike.capitalize` (CAP-33, #75), both unblocked, one supervisor run with no config change; read `.autocoder/state/runs/<run>.json` (`unpriced_sessions`, `per_feature[].model`), `usage.json` (`source: cloud#N`) and the run log for harness D-127's hypothesis.
 
 ## 7. Deferred
 
-- More capabilities — only if a later harness check needs a fresh issue to run against (an amendment, with its record; D-003 and D-005 so far).
+- More capabilities — only if a later harness check needs a fresh issue to run against (an amendment, with its record; D-003, D-005 and D-006 so far).
 - Nothing else: the project is deleted or archived when #350 closes (SCOPE), so nothing here is designed for later.
