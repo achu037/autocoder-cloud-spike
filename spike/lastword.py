@@ -10,7 +10,8 @@ def last_word(text: str) -> str:
 
     Pure and total: any string is accepted, nothing is raised.
     """
-    raise NotImplementedError
+    words = text.split()
+    return words[-1] if words else ""
 
 
 # C-02
@@ -23,7 +24,13 @@ def main(argv: list[str] | None = None) -> int:
     `usage: python3 -m spike.lastword <text>` to stderr and returns 2.
     Raises nothing.
     """
-    raise NotImplementedError
+    if argv is None:
+        argv = sys.argv[1:]
+    if not argv:
+        print("usage: python3 -m spike.lastword <text>", file=sys.stderr)
+        return 2
+    print(last_word(argv[0]))
+    return 0
 
 
 if __name__ == "__main__":
