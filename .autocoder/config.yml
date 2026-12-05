@@ -410,7 +410,7 @@ pipeline:
 # only by the activation release or a later /amend, never by a loop session
 # (D-111).
 always_on:
-  enabled: true               # the cloud spike (achu037/autocoder-harness#350): cloud_fire.py refuses otherwise
+  enabled: false              # off since the spike was retired (achu037/autocoder-harness#350 closed)
 
 # The lessons ledger (D-110, C-18). Read only while always_on.enabled is true.
 # enabled: true — a loop session may add at most one docs/lessons/L-*.md, in
@@ -426,7 +426,8 @@ lessons:
 # run locally. cloud is read only while always_on.enabled is true — otherwise
 # the run logs one WARN and runs local.
 sessions:
-  backend: cloud              # local | cloud — cloud since D-003: the supervisor fires the cloud tasks
+  backend: local              # local | cloud — local since the spike was retired (#350 closed);
+                              # cloud from D-003 until then
 
 # Cloud work sessions (D-104, C-17): what supervisor/cloud_fire.py fires a
 # Claude Code cloud task with. A trigger id per role (from the task's API
@@ -434,9 +435,8 @@ sessions:
 # from the macOS keychain, service keychain_service, account <role>. Nothing
 # reads this section while always_on.enabled is false.
 cloud:
-  triggers: {author: "trig_01D6B8NBdG4trjwGaU84kZiQ", fixer: "trig_01D6B8NBdG4trjwGaU84kZiQ", probe: "trig_01QZWE11zVypo4dgUUhpA4oQ", test_author: ""}
-  # fixer = the work task (D-003): its prompt branches on the payload's mode= (fix-ci, fix-review,
-  # resolve-conflict); the token lives in the keychain under account `fixer`, never here
+  triggers: {author: "", fixer: "", probe: "", test_author: ""}   # the direct-route tasks were deleted
+                                # when the spike was retired (harness D-134, #350 closed)
   launcher_triggers: []         # read from the account file ~/.config/autocoder-harness/cloud.yml
                                 # (harness D-129 item 4, D-134): the spike's own launcher is retired
   endpoint: https://api.anthropic.com/v1/claude_code/routines
